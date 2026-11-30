@@ -3,6 +3,7 @@ import { createMcpHonoApp } from '@modelcontextprotocol/hono';
 import {
   createMcpHandler,
   isLegacyRequest,
+  localhostAllowedHostnames,
   type ClientCapabilities,
   type AuthInfo,
   type McpHttpHandler,
@@ -42,6 +43,7 @@ export class DataPlane {
   readonly #oauth: OAuthServer;
   readonly #store: Store;
   readonly #logger: Logger;
+  #allowedOriginHostnames: string[] = [];
 
   constructor(
     factory: GatewayServerFactory,
@@ -64,9 +66,22 @@ export class DataPlane {
   }
 
   createApp(options: { host: string; allowedHosts: string[]; secure: boolean }) {
+    // The 2026-07-28 revision requires Origin validation on every request: a
+    // hosted instance allows its own hostnames, and a loopback instance also
+    // allows the localhost class so local browser clients are not locked out.
+    const origins = new Set(options.allowedHosts);
+    if (
+      options.allowedHosts.some(
+        (hostname) => hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]',
+      )
+    ) {
+      for (const hostname of localhostAllowedHostnames()) origins.add(hostname);
+    }
+    this.#allowedOriginHostnames = [...origins];
     const app = createMcpHonoApp({
       host: options.host,
       allowedHosts: options.allowedHosts,
+      allowedOrigins: this.#allowedOriginHostnames,
     });
     app.use('*', async (context, next) => {
       await next();

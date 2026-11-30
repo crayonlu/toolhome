@@ -133,6 +133,7 @@ export function createApplication(config: RuntimeConfig = loadConfig()): Applica
     auth,
     recorder: callRecorder,
     publicUrl: config.publicUrl,
+    allowedHostnames: config.allowedHosts,
   });
   app.all('/manage/mcp', (context) => management.serve(context.req.raw));
   mountOAuthRoutes(app, {

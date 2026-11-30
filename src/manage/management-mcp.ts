@@ -4,6 +4,9 @@ import {
   ProtocolErrorCode,
   Server,
   createMcpHandler,
+  hostHeaderValidationResponse,
+  localhostAllowedHostnames,
+  originValidationResponse,
   type McpHttpHandler,
   type ServerContext,
   type Tool,
@@ -43,6 +46,7 @@ interface ManagementOptions {
   auth: AuthService;
   recorder: CallRecorder;
   publicUrl: URL;
+  allowedHostnames?: string[];
 }
 
 function ok(value: Record<string, unknown>) {
@@ -75,6 +79,8 @@ export class ManagementMCP {
   readonly #auth: AuthService;
   readonly #recorder: CallRecorder;
   readonly #publicUrl: URL;
+  readonly #allowedOriginHostnames: string[];
+  readonly #allowedHostnames: string[];
   readonly #handler: McpHttpHandler;
   readonly #server: Server;
 
@@ -85,14 +91,31 @@ export class ManagementMCP {
     this.#auth = options.auth;
     this.#recorder = options.recorder;
     this.#publicUrl = options.publicUrl;
+    this.#allowedHostnames = options.allowedHostnames ?? [this.#publicUrl.hostname];
+    const origins = new Set(this.#allowedHostnames);
+    if (
+      this.#allowedHostnames.some(
+        (hostname) => hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]',
+      )
+    ) {
+      for (const hostname of localhostAllowedHostnames()) origins.add(hostname);
+    }
+    this.#allowedOriginHostnames = [...origins];
     this.#server = this.#createServer();
     this.#handler = createMcpHandler(() => this.#server, { legacy: 'reject' });
   }
 
   async serve(request: Request): Promise<Response> {
+    const rejected =
+      hostHeaderValidationResponse(request, this.#allowedHostnames) ??
+      originValidationResponse(request, this.#allowedOriginHostnames);
+    if (rejected) return rejected;
     const token = bearerToken(request);
     if (!token) {
-      return jsonResponse({ error: { code: 'unauthorized', message: 'Control credential required' } }, 401);
+      return jsonResponse(
+        { error: { code: 'unauthorized', message: 'Control credential required' } },
+        401,
+      );
     }
     let principal;
     try {
@@ -100,7 +123,10 @@ export class ManagementMCP {
     } catch {
       // Both invalid credentials and MCP access keys land here: access keys
       // must never reach the management surface.
-      return jsonResponse({ error: { code: 'unauthorized', message: 'Control credential required' } }, 401);
+      return jsonResponse(
+        { error: { code: 'unauthorized', message: 'Control credential required' } },
+        401,
+      );
     }
     const contentType = request.headers.get('content-type') ?? '';
     let parsedBody: unknown;
@@ -168,7 +194,7 @@ export class ManagementMCP {
       },
       {
         name: 'tool_list',
-        description: 'List a server\'s tools with effective aggregate visibility',
+        description: "List a server's tools with effective aggregate visibility",
         inputSchema: {
           type: 'object',
           properties: { server_id: { type: 'string' } },
@@ -198,7 +224,7 @@ export class ManagementMCP {
       },
       {
         name: 'server_refresh',
-        description: 'Re-discover a server\'s capabilities',
+        description: "Re-discover a server's capabilities",
         inputSchema: {
           type: 'object',
           properties: { server_id: { type: 'string' } },
@@ -216,7 +242,8 @@ export class ManagementMCP {
       },
       {
         name: 'market_install',
-        description: 'Install a curated market entry; returns a one-time action URL when a secret is required',
+        description:
+          'Install a curated market entry; returns a one-time action URL when a secret is required',
         inputSchema: {
           type: 'object',
           properties: {
@@ -228,7 +255,7 @@ export class ManagementMCP {
       },
       {
         name: 'tool_set_visibility',
-        description: 'Set a tool\'s aggregate visibility (inherit/visible/hidden)',
+        description: "Set a tool's aggregate visibility (inherit/visible/hidden)",
         inputSchema: {
           type: 'object',
           properties: {
@@ -436,9 +463,7 @@ export class ManagementMCP {
     const startedAt = new Date();
     try {
       const current = this.#service.getProjection(params.server_id);
-      const effective = params.visibility === 'inherit'
-        ? null
-        : params.visibility;
+      const effective = params.visibility === 'inherit' ? null : params.visibility;
       const override = current.overrides[params.tool] ?? null;
       const unchanged = override === effective;
       if (!unchanged) {
@@ -476,7 +501,7 @@ export class ManagementMCP {
       exposedToolName: toolName,
       upstreamToolName: toolName,
       status: success ? 'success' : 'protocol_error',
-      errorType: success ? null : (error instanceof AppError ? error.code : 'management_error'),
+      errorType: success ? null : error instanceof AppError ? error.code : 'management_error',
       startedAt: startedAt.toISOString(),
       completedAt: completedAt.toISOString(),
       durationMs: Math.max(0, completedAt.getTime() - startedAt.getTime()),
