@@ -69,6 +69,8 @@ DCR 不维护易丢失的进程内 client registry。注册 metadata 被编码�
 
 下游按协议时代使用两条隔离的数据面：2026-07-28 由 per-request handler 无状态处理；2025-era 使用带 `Mcp-Session-Id` 的 stateful Streamable HTTP。Legacy Session 保留 initialize 中的 ClientCapabilities，使 Sampling、Roots、Elicitation、日志和私有 server-to-client request 在后续调用中仍可用。Session 与 Access/OAuth principal 绑定，最多保留 256 条，空闲 24 小时后回收。
 
+两个入口（`/mcp`、`/mcp/<slug>`，以及管理面 `/manage/mcp`）都在认证之前做 2026-07-28 要求的 Origin/Host 校验：非浏览器客户端不带 `Origin` 头一律放行，携带的 `Origin` 必须落在实例自身的 host 名单内（回环实例额外放行 localhost 一类），否则返回 403。SDK 的 `createMcpHonoApp` 只在回环 host 时自动加 localhost 校验，托管实例必须显式传 `allowedOrigins`。
+
 ## 聚合与独立入口
 
 独立入口不改上游名称和 URI，适合 MCP Apps、同名工具、私有扩展或任何要求精确上游语义的 Harness。
