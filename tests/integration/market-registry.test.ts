@@ -8,19 +8,23 @@ import {
 } from '../support/runtime.js';
 
 const fixture = readFileSync(new URL('../fixtures/registry-servers.json', import.meta.url), 'utf8');
+// Recorded live from GET /v0/servers/com.notion%2Fmcp/versions.
+const versionsFixture = readFileSync(
+  new URL('../fixtures/registry-versions.json', import.meta.url),
+  'utf8',
+);
 
 function fixtureRegistry(): RegistryClient {
-  const parsed = JSON.parse(fixture) as { servers: Array<{ server: { name: string } }> };
   return new RegistryClient({
     baseUrl: 'https://registry.test/v0',
     fetch: (async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
+      // Mirror production: the bare single-record route is 404, only /versions exists.
+      if (url.pathname.endsWith('/versions')) {
+        return new Response(versionsFixture, { status: 200 });
+      }
       if (url.pathname.startsWith('/v0/servers/')) {
-        const name = decodeURIComponent(url.pathname.slice('/v0/servers/'.length));
-        const record = parsed.servers.find((item) => item.server.name === name);
-        return record === undefined
-          ? new Response(JSON.stringify({ error: 'not found' }), { status: 404 })
-          : new Response(JSON.stringify(record), { status: 200 });
+        return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
       }
       return new Response(fixture, { status: 200 });
     }) as typeof fetch,
@@ -88,16 +92,18 @@ describe('market registry surface', () => {
         runtime.runtime,
         runtime.controlKey,
         'GET',
-        `/api/v1/market/registry/preview?name=${encodeURIComponent('io.example/no-endpoint')}`,
+        `/api/v1/market/registry/preview?name=${encodeURIComponent('com.notion/mcp')}`,
       );
       expect(response.status).toBe(200);
       const body = (await jsonResponse(response)) as {
         name: string;
+        version: string | null;
         uncertainties: string[];
       };
-      expect(body.name).toBe('io.example/no-endpoint');
+      expect(body.name).toBe('com.notion/mcp');
+      expect(body.version).toBe('1.2.0');
       expect(body.uncertainties).toContain(
-        'The registry record lists neither a package nor a remote endpoint, so ToolHome cannot say how to run it.',
+        'The registry record lists 2 remote endpoints; choose one deliberately.',
       );
     } finally {
       await runtime.close();

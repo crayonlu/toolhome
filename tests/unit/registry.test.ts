@@ -5,6 +5,10 @@ import { RegistryClient, normalizeRegistryRecord } from '../../src/market/regist
 const fixture = JSON.parse(
   readFileSync(new URL('../fixtures/registry-servers.json', import.meta.url), 'utf8'),
 ) as { servers: unknown[] };
+// Recorded live from GET /v0/servers/com.notion%2Fmcp/versions (three versions).
+const versionsFixture = JSON.parse(
+  readFileSync(new URL('../fixtures/registry-versions.json', import.meta.url), 'utf8'),
+) as { servers: Array<{ server: { version: string }; _meta?: Record<string, unknown> }> };
 
 function entry(name: string) {
   const found = fixture.servers
@@ -111,5 +115,53 @@ describe('official MCP Registry normalization', () => {
       }) as typeof fetch,
     });
     await expect(client.search('x')).rejects.toThrow(/unreachable/);
+  });
+});
+describe('official MCP Registry single-record preview', () => {
+  function versionedClient(payload: unknown, calls: string[]): RegistryClient {
+    return new RegistryClient({
+      baseUrl: 'https://registry.test/v0',
+      fetch: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        // The registry answers the bare route with 404; only /versions exists.
+        if (new URL(url).pathname.endsWith('/versions')) {
+          return new Response(JSON.stringify(payload), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+      }) as typeof fetch,
+    });
+  }
+
+  it('reads /versions and selects the version the registry marks latest', async () => {
+    const calls: string[] = [];
+    const client = versionedClient(versionsFixture, calls);
+    const entry = await client.get('com.notion/mcp');
+    expect(entry.name).toBe('com.notion/mcp');
+    expect(entry.version).toBe('1.2.0');
+    expect(entry.registryUrl).toBe(
+      'https://registry.test/v0/servers/com.notion%2Fmcp/versions',
+    );
+    expect(calls).toEqual(['https://registry.test/v0/servers/com.notion%2Fmcp/versions']);
+    // Notion publishes two remote endpoints: the preview says so instead of picking one.
+    expect(entry.uncertainties).toContain(
+      'The registry record lists 2 remote endpoints; choose one deliberately.',
+    );
+  });
+
+  it('falls back to the highest version when the registry marks none latest', async () => {
+    const stripped = {
+      servers: versionsFixture.servers
+        .map((record) => ({ server: record.server }))
+        .reverse(),
+    };
+    const calls: string[] = [];
+    const entry = await versionedClient(stripped, calls).get('com.notion/mcp');
+    expect(entry.version).toBe('1.2.0');
+  });
+
+  it('reports a name the registry has no versions for', async () => {
+    const client = versionedClient({ servers: [], metadata: { count: 0 } }, []);
+    await expect(client.get('io.example/missing')).rejects.toThrow(/no versions/);
   });
 });

@@ -97,21 +97,14 @@ function parsePackage(value: unknown): RegistryPackage | null {
  * bare server object) without inventing data. Throws only when the record has
  * no usable name, because a nameless preview cannot be trusted or referenced.
  */
-export function normalizeRegistryRecord(
-  record: unknown,
-  registryUrl: string,
-): RegistryEntry {
+export function normalizeRegistryRecord(record: unknown, registryUrl: string): RegistryEntry {
   if (!isRecord(record)) {
     throw new AppError('invalid_registry_record', 'Registry record is not an object', 502);
   }
   const server = isRecord(record.server) ? record.server : record;
   const name = verbatimString(server.name);
   if (name === null) {
-    throw new AppError(
-      'invalid_registry_record',
-      'Registry record has no server name',
-      502,
-    );
+    throw new AppError('invalid_registry_record', 'Registry record has no server name', 502);
   }
 
   const uncertainties: string[] = [];
@@ -168,6 +161,47 @@ export function normalizeRegistryRecord(
   };
 }
 
+function recordVersion(record: unknown): string | null {
+  if (!isRecord(record) || !isRecord(record.server)) return null;
+  return verbatimString(record.server.version);
+}
+
+function officialMeta(record: unknown): Record<string, unknown> | null {
+  if (!isRecord(record) || !isRecord(record._meta)) return null;
+  const meta = record._meta['io.modelcontextprotocol.registry/official'];
+  return isRecord(meta) ? meta : null;
+}
+
+/** Numeric dotted comparison with a lexical tie-break; good enough for versions. */
+function compareVersions(left: string, right: string): number {
+  const parse = (value: string): (number | string)[] =>
+    value.split(/[.+-]/).map((part) => (/^\d+$/.test(part) ? Number(part) : part));
+  const a = parse(left);
+  const b = parse(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const one = a[index];
+    const two = b[index];
+    if (one === undefined) return -1;
+    if (two === undefined) return 1;
+    if (one === two) continue;
+    if (typeof one === 'number' && typeof two === 'number') return one - two;
+    return String(one).localeCompare(String(two));
+  }
+  return 0;
+}
+
+/** Picks the version the registry marks `isLatest`, else the highest version. */
+function pickLatestVersion(records: unknown[]): unknown {
+  const flagged = records.filter((record) => officialMeta(record)?.isLatest === true);
+  const pool = flagged.length > 0 ? flagged : records;
+  return [...pool].sort((left, right) => {
+    const leftVersion = recordVersion(left);
+    const rightVersion = recordVersion(right);
+    if (leftVersion === null || rightVersion === null) return 0;
+    return compareVersions(rightVersion, leftVersion);
+  })[0];
+}
+
 /**
  * Read-only client for the official MCP Registry. It never installs, writes or
  * mutates catalog state: search and preview only return normalized records.
@@ -207,9 +241,19 @@ export class RegistryClient {
     if (name === '') {
       throw new AppError('invalid_input', 'A registry server name is required', 400);
     }
-    const url = new URL(`${this.#baseUrl}/servers/${encodeURIComponent(name)}`);
+    // The registry has no bare single-record route: GET /servers/<name> is 404.
+    // Versions live under /versions and the body is a server array, so pick the
+    // record the registry marks latest (falling back to the highest version).
+    const url = new URL(`${this.#baseUrl}/servers/${encodeURIComponent(name)}/versions`);
     const body = await this.#request(url);
-    return normalizeRegistryRecord(body, url.toString());
+    if (!Array.isArray(body.servers) || body.servers.length === 0) {
+      throw new AppError(
+        'registry_not_found',
+        `The official MCP Registry has no versions for "${name}"`,
+        404,
+      );
+    }
+    return normalizeRegistryRecord(pickLatestVersion(body.servers), url.toString());
   }
 
   async #request(url: URL): Promise<Record<string, unknown>> {
@@ -237,14 +281,14 @@ export class RegistryClient {
     try {
       body = await response.json();
     } catch {
-      throw new AppError(
-        'invalid_registry_response',
-        'The registry response is not JSON',
-        502,
-      );
+      throw new AppError('invalid_registry_response', 'The registry response is not JSON', 502);
     }
     if (!isRecord(body)) {
-      throw new AppError('invalid_registry_response', 'The registry response is not an object', 502);
+      throw new AppError(
+        'invalid_registry_response',
+        'The registry response is not an object',
+        502,
+      );
     }
     return body;
   }
