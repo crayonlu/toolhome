@@ -16,6 +16,7 @@ import { readNodeStatus } from '../node/status.js';
 import { reportNodeStatus } from '../node/report.js';
 import { adoptCliCredentials } from './adopt.js';
 import { listHarnesses, runHarnessImport } from './harness.js';
+import { MCP_CALL_EXIT, renderResultAsText, runMcpCall } from './mcp-call.js';
 import { migrateConfiguration } from './migrate.js';
 
 function packageVersion(): string {
@@ -975,6 +976,86 @@ auth.command('logout').action(() => {
   chmodSync(path, 0o600);
   process.stdout.write(`Cleared ${path}\n`);
 });
+
+interface McpCallOptions {
+  url?: string;
+  accessKey?: string;
+  server?: string;
+  args?: string;
+  argsStdin?: boolean;
+  json?: boolean;
+  timeoutMs?: string;
+}
+
+/**
+ * A generic CLI entry point onto any MCP tool: a thin consumer of the `/mcp`
+ * (or `/mcp/{slug}`) data plane, authenticated with an MCP Access Key — a
+ * different credential from the Control Key every other subcommand here
+ * uses, so this does not go through `run()`/`ControlClient` (which is
+ * restricted to /api/v1 and /cli paths; see src/control/client.ts).
+ *
+ * Exit codes (see src/cli/mcp-call.ts#MCP_CALL_EXIT): 0 ok, 1 usage error,
+ * 2 the tool itself reported `isError: true`, 3 transport/connect failure.
+ */
+program
+  .command('mcp-call <tool>')
+  .description('Call one MCP tool and print its result (exits 0/1/2/3)')
+  .option('--server <slug>', 'call /mcp/{slug} instead of the aggregate /mcp endpoint')
+  .option('--args <json>', 'tool arguments as a JSON object', '{}')
+  .option('--args-stdin', 'read the JSON arguments object from stdin instead of --args')
+  .option('--access-key <key>', 'MCP Access Key (default: $TOOLHOME_MCP_ACCESS_KEY)')
+  .option('--timeout-ms <ms>', 'connection timeout in milliseconds', '30000')
+  .option('--json', 'print the full CallToolResult as JSON instead of just its text content')
+  .action(async (tool: string, options: McpCallOptions) => {
+    const url = options.url ?? program.opts<GlobalOptions>().url ?? loadLocalConfig()?.url;
+    if (url === undefined) {
+      process.stderr.write("required option '--url <url>' not specified\n");
+      process.exitCode = MCP_CALL_EXIT.usageError;
+      return;
+    }
+    const accessKey = options.accessKey ?? process.env.TOOLHOME_MCP_ACCESS_KEY;
+    if (accessKey === undefined) {
+      process.stderr.write(
+        '--access-key is required (or set TOOLHOME_MCP_ACCESS_KEY); this is an MCP Access Key, not a Control Key\n',
+      );
+      process.exitCode = MCP_CALL_EXIT.usageError;
+      return;
+    }
+    const rawArgs = options.argsStdin === true ? readFileSync(0, 'utf8') : options.args ?? '{}';
+    let args: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(rawArgs);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        throw new Error('arguments JSON must be an object');
+      }
+      args = parsed as Record<string, unknown>;
+    } catch (error) {
+      process.stderr.write(
+        `could not parse tool arguments as a JSON object: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = MCP_CALL_EXIT.usageError;
+      return;
+    }
+    const outcome = await runMcpCall({
+      target: options.server === undefined ? 'aggregate' : { slug: options.server },
+      tool,
+      args,
+      accessKey,
+      url: new URL(url),
+      timeoutMs: Number.parseInt(options.timeoutMs ?? '30000', 10),
+    });
+    if (outcome.errorMessage !== undefined) {
+      process.stderr.write(`${outcome.errorMessage}\n`);
+    }
+    if (outcome.result !== null) {
+      if (options.json === true) {
+        process.stdout.write(`${JSON.stringify(outcome.result, null, 2)}\n`);
+      } else {
+        process.stdout.write(`${renderResultAsText(outcome.result)}\n`);
+      }
+    }
+    process.exitCode = outcome.exitCode;
+  });
 
 await program.parseAsync(process.argv);
 
