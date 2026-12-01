@@ -9,6 +9,7 @@ import { ControlSessionService, cookieValue } from '../security/control-session.
 import type { Store } from '../storage/store.js';
 import type { ControlService } from './control-service.js';
 import type { MarketService } from '../market/market-service.js';
+import type { RegistryClient } from '../market/registry.js';
 import type { CliService } from '../cli-plane/cli-service.js';
 import { controlOpenApi } from './openapi.js';
 
@@ -52,6 +53,7 @@ export function mountControlApi(
     secureCookies: boolean;
     logger: Logger;
     market?: MarketService;
+    registry?: RegistryClient;
     cli?: CliService;
   },
 ): void {
@@ -470,6 +472,30 @@ export function mountControlApi(
       '/api/v1/market',
       route(() => market.list()),
     );
+    const registry = options.registry;
+    if (registry) {
+      // Read-only view of the official MCP Registry. Search and preview never
+      // install, write, or change the curated Market catalog.
+      app.get(
+        '/api/v1/market/registry',
+        route(async (context) => {
+          const query = context.req.query('query') ?? '';
+          const requested = Number(context.req.query('limit') ?? '20');
+          const limit = Number.isFinite(requested) ? requested : 20;
+          return registry.search(query, limit);
+        }),
+      );
+      app.get(
+        '/api/v1/market/registry/preview',
+        route(async (context) => {
+          const name = context.req.query('name');
+          if (name === undefined || name === '') {
+            throw new AppError('invalid_input', 'A registry server name is required', 400);
+          }
+          return registry.get(name);
+        }),
+      );
+    }
     app.get(
       '/api/v1/market/installations',
       route(() => market.installations()),

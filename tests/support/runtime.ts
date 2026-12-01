@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApplication, type ApplicationRuntime } from '../../src/app.js';
+import type { RegistryClient } from '../../src/market/registry.js';
 import type { RuntimeConfig } from '../../src/config.js';
 
 export interface TestRuntime {
@@ -15,6 +16,7 @@ export function createTestRuntime(options?: {
   directory?: string;
   persist?: boolean;
   config?: Partial<RuntimeConfig>;
+  registry?: RegistryClient;
 }): TestRuntime {
   const directory = options?.directory ?? mkdtempSync(join(tmpdir(), 'toolhome-test-'));
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -34,7 +36,7 @@ export function createTestRuntime(options?: {
     callsRetentionDays: 30,
     oauthRefreshIntervalSeconds: 3600,
     ...options?.config,
-  });
+  }, { registry: options?.registry });
   return {
     runtime,
     controlKey,

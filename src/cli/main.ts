@@ -814,6 +814,31 @@ market
   .description('List catalog entries with install status')
   .action(run((client) => client.request('GET', '/api/v1/market')));
 market
+  .command('registry [query]')
+  .description(
+    'Search the official MCP Registry (read-only; previews the registry wording and never installs)',
+  )
+  .option('--limit <count>', 'maximum records to return (1-100)', '20')
+  .option('--name <name>', 'fetch one registry record by its exact name')
+  .action(
+    run(async (client, query: string | undefined, options: { limit: string; name?: string }) => {
+      if (options.name !== undefined) {
+        return client.request(
+          'GET',
+          `/api/v1/market/registry/preview?name=${encodeURIComponent(options.name)}`,
+        );
+      }
+      const limit = Number(options.limit);
+      if (!Number.isFinite(limit) || limit < 1) {
+        throw new Error('--limit must be a positive number');
+      }
+      return client.request(
+        'GET',
+        `/api/v1/market/registry?query=${encodeURIComponent(query ?? '')}&limit=${Math.trunc(limit)}`,
+      );
+    }),
+  );
+market
   .command('install <id>')
   .description('Install a catalog entry (fill required values with --set KEY=value)')
   .option('--set <value>', 'set a value as KEY=value (repeatable)', collectValues, {})

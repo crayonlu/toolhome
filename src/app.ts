@@ -15,6 +15,7 @@ import { ManagementMCP } from './manage/management-mcp.js';
 import { createLogger, type Logger } from './observability/logger.js';
 import { CallRecorder } from './observability/call-recorder.js';
 import { MarketService } from './market/market-service.js';
+import { RegistryClient } from './market/registry.js';
 import { ApiKeyHasher } from './security/api-keys.js';
 import { AuthService } from './security/auth-service.js';
 import { ControlSessionService } from './security/control-session.js';
@@ -57,7 +58,10 @@ function packageVersion(): string {
   }
 }
 
-export function createApplication(config: RuntimeConfig = loadConfig()): ApplicationRuntime {
+export function createApplication(
+  config: RuntimeConfig = loadConfig(),
+  options: { registry?: RegistryClient } = {},
+): ApplicationRuntime {
   const logger = createLogger(config.logLevel);
   const secrets = new SecretBox(config.masterKey);
   const store = new SqliteStore(config.databasePath, secrets);
@@ -123,6 +127,7 @@ export function createApplication(config: RuntimeConfig = loadConfig()): Applica
     secureCookies: config.publicUrl.protocol === 'https:',
     logger,
     market,
+    registry: options.registry ?? new RegistryClient(),
     cli,
   });
   mountCliExecRoutes(app, { service: cli, auth, logger });
