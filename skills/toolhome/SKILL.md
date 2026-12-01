@@ -78,6 +78,7 @@ toolhome credential authorize <name>    # OAuth authorization (opens browser, wa
 toolhome access-key create laptop       # create an MCP Access Key for harnesses
 toolhome mcp stdio                      # serve every server placed on this machine
 toolhome mcp launch <slug>              # run a server placed on this machine (stdio)
+toolhome mcp-call exec --args '{"tool":"deepwiki_read-5fwiki-5fstructure","arguments":{}}' # call one MCP tool and exit (0/1/2/3)
 toolhome endpoint aggregate             # show the aggregate endpoint URL
 toolhome market list                    # browse the Market catalog
 toolhome market install resend         # supply the secret at the one-time browser URL
