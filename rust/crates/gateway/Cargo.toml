@@ -1,0 +1,23 @@
+[package]
+name = "toolhome-gateway"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sha2.workspace = true
+toolhome-core = { path = "../core" }
+toolhome-crypto = { path = "../crypto" }
+toolhome-store = { path = "../store" }
+toolhome-upstream = { path = "../upstream" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+rmcp.workspace = true
+chrono.workspace = true
+axum.workspace = true
+futures.workspace = true
+http.workspace = true

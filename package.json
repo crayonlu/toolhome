@@ -45,7 +45,8 @@
     "test:integration": "vitest run --config vitest.config.ts tests/integration",
     "test:real": "tsx scripts/real-environment.ts",
     "test:all": "npm run format:check && npm run build && npm run test && npm run test:real",
-    "smoke:market": "tsx scripts/smoke-market.ts"
+    "smoke:market": "tsx scripts/smoke-market.ts",
+    "bench": "tsx scripts/bench-gateway.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.5",
