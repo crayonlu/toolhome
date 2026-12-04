@@ -11,3 +11,6 @@ coverage/
 data/
 tmp/
 *.tsbuildinfo
+bench-results/
+rust/target/
+rust/fixtures/differential/*.sqlite

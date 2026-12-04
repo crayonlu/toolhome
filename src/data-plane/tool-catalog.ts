@@ -801,15 +801,44 @@ export function tokenizeQuery(input: string): string[] {
   return tokens;
 }
 
+/**
+ * Memo for the two pure text transforms below.
+ *
+ * `find` scores every candidate tool on five fields, and each field is
+ * tokenized more than once per candidate (scoring, coverage, phrase match), so
+ * a 680-tool catalog re-tokenizes the same strings thousands of times per
+ * query. The inputs are upstream-supplied text that repeats exactly, which
+ * makes a plain string-keyed cache hit almost always; it was measured as the
+ * largest single cost of compact discovery before this.
+ */
+const tokenCache = new Map<string, readonly string[]>();
+const phraseCache = new Map<string, string>();
+const textCacheLimit = 20_000;
+
 function normalizeForPhrase(input: string): string {
-  return input.normalize('NFKC').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cached = phraseCache.get(input);
+  if (cached !== undefined) return cached;
+  const normalized = input
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (phraseCache.size >= textCacheLimit) phraseCache.clear();
+  phraseCache.set(input, normalized);
+  return normalized;
 }
 
-function tokenizeField(input: string): string[] {
+function tokenizeField(input: string): readonly string[] {
+  const cached = tokenCache.get(input);
+  if (cached !== undefined) return cached;
   const camelSplit = input.normalize('NFKC').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-  return [...camelSplit.toLowerCase().matchAll(/[\p{L}\p{N}]+/gu)].map((match) =>
-    foldToken(match[0]),
+  const tokens = Object.freeze(
+    [...camelSplit.toLowerCase().matchAll(/[\p{L}\p{N}]+/gu)].map((match) => foldToken(match[0])),
   );
+  if (tokenCache.size >= textCacheLimit) tokenCache.clear();
+  tokenCache.set(input, tokens);
+  return tokens;
 }
 
 interface FieldScore {
@@ -886,7 +915,7 @@ const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 
 function buildCorpus(docs: CandidateDoc[]): CorpusStats {
-  const tokensByField: Record<FieldName, string[][]> = {
+  const tokensByField: Record<FieldName, (readonly string[])[]> = {
     name: [],
     title: [],
     server: [],

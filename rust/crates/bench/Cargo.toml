@@ -1,0 +1,39 @@
+[package]
+name = "toolhome-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+toolhome-market = { path = "../market" }
+toolhome-oauth = { path = "../oauth" }
+anyhow.workspace = true
+axum.workspace = true
+rmcp.workspace = true
+toolhome-control = { path = "../control" }
+toolhome-cliplane = { path = "../cliplane" }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+http.workspace = true
+url = "2"
+uuid.workspace = true
+toolhome-core = { path = "../core" }
+toolhome-crypto = { path = "../crypto" }
+toolhome-store = { path = "../store" }
+toolhome-gateway = { path = "../gateway" }
+toolhome-upstream = { path = "../upstream" }
+serde_json.workspace = true
+tokio.workspace = true
+
+[[bin]]
+name = "bench-gateway"
+path = "src/main.rs"
+
+[[bench]]
+name = "gateway"
+harness = false
+
+[dev-dependencies]
+criterion.workspace = true
+tempfile.workspace = true

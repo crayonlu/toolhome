@@ -3,7 +3,19 @@ import { UriTemplate, type Tool, type Variables } from '@modelcontextprotocol/se
 
 const maxNameLength = 128;
 
+/**
+ * Encoded names for (slug, upstream name) pairs. The encoding is pure and every
+ * aggregate list plus every routed call re-derives it for each tool it touches;
+ * the memo keeps that off the hot path. Bounded, and cleared wholesale when
+ * full: a catalog larger than the cap is rare and a cold repopulate is cheap.
+ */
+const toolNameCache = new Map<string, string>();
+const toolNameCacheLimit = 8_192;
+
 export function aggregateToolName(slug: string, original: string): string {
+  const key = `${slug}\u0000${original}`;
+  const cached = toolNameCache.get(key);
+  if (cached !== undefined) return cached;
   const encoded = [...Buffer.from(original, 'utf8')]
     .map((byte) =>
       (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122)
@@ -12,9 +24,14 @@ export function aggregateToolName(slug: string, original: string): string {
     )
     .join('');
   const candidate = `${slug}_${encoded || '-00'}`;
-  if (candidate.length <= maxNameLength) return candidate;
-  const suffix = createHash('sha256').update(candidate).digest('hex').slice(0, 12);
-  return `${candidate.slice(0, maxNameLength - suffix.length - 1)}-${suffix}`;
+  let name = candidate;
+  if (candidate.length > maxNameLength) {
+    const suffix = createHash('sha256').update(candidate).digest('hex').slice(0, 12);
+    name = `${candidate.slice(0, maxNameLength - suffix.length - 1)}-${suffix}`;
+  }
+  if (toolNameCache.size >= toolNameCacheLimit) toolNameCache.clear();
+  toolNameCache.set(key, name);
+  return name;
 }
 
 export function splitAggregateToolName(value: string): string | null {
