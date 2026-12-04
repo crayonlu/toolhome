@@ -40,9 +40,62 @@ jobs:
         working-directory: web
         run: npm test
 
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Format
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+      - name: Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Build static binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          cargo build --release --manifest-path rust/Cargo.toml \
+            --target x86_64-unknown-linux-musl \
+            -p toolhome-server -p toolhome-cli -p toolhome-node
+      - name: Upload server binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolhome-bin
+          path: |
+            rust/target/x86_64-unknown-linux-musl/release/toolhome-server
+            rust/target/x86_64-unknown-linux-musl/release/toolhome
+            rust/target/x86_64-unknown-linux-musl/release/toolhome-node
+          if-no-files-found: error
+
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Server deps and build
+        run: |
+          npm ci
+          npm run build:server
+      - name: Rust server build
+        run: cargo build --release --manifest-path rust/Cargo.toml -p toolhome-server
+      - name: Differential parity
+        run: BUILD=0 SEED=1 rust/scripts/differential/run.sh
+
   docker:
     if: github.event_name != 'pull_request'
-    needs: test
+    needs: [test, rust]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,11 +117,17 @@ jobs:
           npm run build
       # The deploy job runs in a separate checkout, and both directories are
       # gitignored, so they have to travel as an artifact.
+      - name: Download server binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: toolhome-bin
+          path: bin
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: toolhome-build
           path: |
+            bin
             dist
             web/dist
           if-no-files-found: error
@@ -149,7 +208,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_KEY }}
-          source: 'gh-cli-image.tar.gz,dist/**,web/dist/**,package.json,package-lock.json,Dockerfile'
+          source: 'gh-cli-image.tar.gz,bin/**,dist/**,web/dist/**,package.json,package-lock.json,Dockerfile'
           target: '/opt/mcp-home/build/'
           strip_components: 0
           overwrite: true
@@ -194,5 +253,14 @@ jobs:
               --build-arg "NPM_REGISTRY=${BUILD_NPM_REGISTRY:-https://registry.npmjs.org}" \
               -t ghcr.io/crayonlu/toolhome:latest build
             docker image inspect ghcr.io/crayonlu/toolhome:latest >/dev/null
-            docker compose up -d
+            # The image was just built above; --no-build keeps compose from
+            # rebuilding the service out of /opt/mcp-home's older Dockerfile.
+            docker compose up -d --no-build --force-recreate
+            for _ in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:3344/healthz >/dev/null 2>&1; then break; fi
+              sleep 2
+            done
+            curl -fsS http://127.0.0.1:3344/healthz
+            docker exec mcp-home-mcp-home-1 toolhome-server --version
+            docker exec mcp-home-mcp-home-1 toolhome --version
             docker image prune -f

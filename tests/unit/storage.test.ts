@@ -456,6 +456,29 @@ describe('tool visibility projection store', () => {
       close();
     }
   });
+
+  it('serves a shared index until a projection write, then rebuilds it', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      const id = serverA.id;
+      store.setServerProjection(id, 'hidden');
+      const first = store.getProjectionIndex();
+      // Identity, not equality: rebuilding per read was the measured cost.
+      expect(store.getProjectionIndex()).toBe(first);
+      expect(first.get(id)?.defaultVisibility).toBe('hidden');
+
+      store.setToolProjection(id, 'echo', 'visible');
+      const rebuilt = store.getProjectionIndex();
+      expect(rebuilt).not.toBe(first);
+      expect(rebuilt.get(id)?.overrides.get('echo')).toBe('visible');
+
+      // Deleting the server cascades the projection rows away with it.
+      store.deleteServer(id);
+      expect(store.getProjectionIndex().has(id)).toBe(false);
+    } finally {
+      close();
+    }
+  });
 });
 
 describe('tool call store', () => {
@@ -579,6 +602,104 @@ describe('tool call store', () => {
         .all();
       expect(rows).toHaveLength(1);
       read.close();
+    } finally {
+      close();
+    }
+  });
+});
+
+describe('capability snapshot cache', () => {
+  const tool = (name: string) => ({
+    name,
+    description: `tool ${name}`,
+    inputSchema: { type: 'object' as const, properties: { id: { type: 'string' as const } } },
+  });
+
+  function snapshot(serverId: string, version: number) {
+    return {
+      serverId,
+      version,
+      protocolVersion: '2026-07-28',
+      protocolEra: 'modern' as const,
+      serverInfo: { name: 'fixture', version: '1' },
+      capabilities: { tools: {} },
+      instructions: null,
+      tools: [tool('alpha'), tool('beta')],
+      resources: [],
+      resourceTemplates: [],
+      prompts: [],
+      listResults: {
+        tools: { tools: [tool('alpha'), tool('beta')] },
+        resources: { resources: [] },
+        resourceTemplates: { resourceTemplates: [] },
+        prompts: { prompts: [] },
+      },
+      fingerprint: `fp-${version}`,
+      refreshedAt: new Date().toISOString(),
+    };
+  }
+
+  it('decodes once and serves the same object until the row changes', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      store.saveSnapshot(snapshot(serverA.id, 1));
+      const first = store.getSnapshot(serverA.id);
+      const second = store.getSnapshot(serverA.id);
+      expect(first).not.toBeNull();
+      // Identity, not just equality: a second decode would produce a new object.
+      expect(second).toBe(first);
+      expect(first?.tools.map((item) => item.name)).toEqual(['alpha', 'beta']);
+    } finally {
+      close();
+    }
+  });
+
+  it('serves a rewritten snapshot immediately after save', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      store.saveSnapshot(snapshot(serverA.id, 1));
+      expect(store.getSnapshot(serverA.id)?.version).toBe(1);
+      store.saveSnapshot(snapshot(serverA.id, 2));
+      expect(store.getSnapshot(serverA.id)?.version).toBe(2);
+    } finally {
+      close();
+    }
+  });
+
+  it('drops the cached snapshot when the snapshot row is deleted', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      store.saveSnapshot(snapshot(serverA.id, 1));
+      expect(store.getSnapshot(serverA.id)).not.toBeNull();
+      store.deleteSnapshot(serverA.id);
+      expect(store.getSnapshot(serverA.id)).toBeNull();
+    } finally {
+      close();
+    }
+  });
+
+  it('drops the cached snapshot when its server is deleted', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      store.saveSnapshot(snapshot(serverA.id, 1));
+      expect(store.getSnapshot(serverA.id)).not.toBeNull();
+      store.deleteServer(serverA.id);
+      expect(store.getSnapshot(serverA.id)).toBeNull();
+    } finally {
+      close();
+    }
+  });
+
+  it('hands out a frozen snapshot so a caller cannot corrupt later requests', () => {
+    const { store, serverA, close } = createStore();
+    try {
+      store.saveSnapshot(snapshot(serverA.id, 1));
+      const cached = store.getSnapshot(serverA.id);
+      expect(cached).not.toBeNull();
+      expect(() => {
+        (cached!.tools as unknown as unknown[]).push(tool('injected'));
+      }).toThrow();
+      expect(store.getSnapshot(serverA.id)?.tools).toHaveLength(2);
     } finally {
       close();
     }

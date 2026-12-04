@@ -1,0 +1,29 @@
+[package]
+name = "toolhome-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "toolhome-server"
+path = "src/main.rs"
+
+[dependencies]
+toolhome-market = { path = "../market" }
+toolhome-oauth = { path = "../oauth" }
+toolhome-core = { path = "../core" }
+toolhome-crypto = { path = "../crypto" }
+toolhome-store = { path = "../store" }
+toolhome-upstream = { path = "../upstream" }
+toolhome-gateway = { path = "../gateway" }
+toolhome-control = { path = "../control" }
+toolhome-cliplane = { path = "../cliplane" }
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+axum.workspace = true
+clap.workspace = true

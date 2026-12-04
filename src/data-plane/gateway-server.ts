@@ -1431,17 +1431,18 @@ export class GatewayServerFactory {
       capabilities: this.#requestClientCapabilities(server, context),
       params: this.#listParams(params, undefined),
     });
-    const revision = fingerprint({
-      entries: entries.map(({ server, snapshot }) => ({
-        server,
-        fingerprint: snapshot.fingerprint,
-      })),
-      projections: [...this.#registry.store().getProjectionIndex()].map(([id, value]) => [
-        id,
-        value.defaultVisibility,
-        [...value.overrides],
-      ]),
-    });
+    // A cheap identity for "the catalog these entries describe". Server
+    // mutations bump `updatedAt`, refreshes bump the snapshot fingerprint, and
+    // projection edits are folded in directly — deep-canonicalizing every
+    // server record here cost ~0.9 ms per list and expressed nothing more.
+    const revision = [
+      ...entries.map(
+        ({ server, snapshot }) => `${server.id}:${server.updatedAt}:${snapshot.fingerprint}`,
+      ),
+      ...[...this.#registry.store().getProjectionIndex()].map(
+        ([id, value]) => `${id}:${value.defaultVisibility}:${[...value.overrides].join(',')}`,
+      ),
+    ].join('|');
     const parsed = paramsSchema.safeParse(params);
     const cached = this.#listTraversals.get(key);
     // Reuse only continuation pages; each new traversal still reads live lists.
