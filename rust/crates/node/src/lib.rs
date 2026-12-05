@@ -176,14 +176,16 @@ impl LocalGateway {
         &self,
         request: &CallToolRequestParams,
     ) -> Result<CallToolResult, ErrorData> {
-        let rows: Vec<(ServerRecord, CapabilitySnapshot)> =
-            self.entries.iter().cloned().collect();
+        let rows: Vec<(ServerRecord, CapabilitySnapshot)> = self.entries.iter().cloned().collect();
         let catalog = CompactCatalog::from_snapshots(&rows, &|_: &str, _: &str| true);
         let name = request.name.as_ref();
         let arguments = request.arguments.clone().unwrap_or_default();
         match name {
             "search" => {
-                let action = arguments.get("action").and_then(Value::as_str).unwrap_or("");
+                let action = arguments
+                    .get("action")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
                 let value = match action {
                     "servers" => {
                         serde_json::json!({"kind": "servers", "servers": catalog.servers()})
@@ -209,7 +211,7 @@ impl LocalGateway {
                                     "unknown_tool",
                                     "Unknown tool",
                                     "retry_search",
-                                ))
+                                ));
                             }
                         }
                     }
@@ -218,7 +220,7 @@ impl LocalGateway {
                             "invalid_arguments",
                             "action must be servers, find or describe",
                             "fix_arguments",
-                        ))
+                        ));
                     }
                 };
                 Ok(if compact::within_budget(&value, COMPACT_BUDGET_BYTES) {
@@ -234,7 +236,11 @@ impl LocalGateway {
             "exec" => {
                 let tool = arguments.get("tool").and_then(Value::as_str).unwrap_or("");
                 if !catalog.known(tool) {
-                    return Ok(compact::error_result("unknown_tool", "Unknown tool", "retry_search"));
+                    return Ok(compact::error_result(
+                        "unknown_tool",
+                        "Unknown tool",
+                        "retry_search",
+                    ));
                 }
                 let mut target = None;
                 for (server, snapshot) in self.entries.iter() {
@@ -251,7 +257,10 @@ impl LocalGateway {
                 let Some((server, tool_name)) = target else {
                     return Ok(compact::unknown_tool_result(tool));
                 };
-                let call_args = arguments.get("arguments").and_then(Value::as_object).cloned();
+                let call_args = arguments
+                    .get("arguments")
+                    .and_then(Value::as_object)
+                    .cloned();
                 let credential_env = self
                     .credential_env
                     .get(&server.slug)
@@ -434,7 +443,10 @@ pub async fn discover_snapshot(server: &ServerRecord) -> Option<CapabilitySnapsh
         Vec::new()
     };
     let resource_templates = if has("resources") {
-        client.list_all_resource_templates().await.unwrap_or_default()
+        client
+            .list_all_resource_templates()
+            .await
+            .unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -545,11 +557,8 @@ pub async fn probe_and_record(
 ) -> Result<usize, anyhow::Error> {
     use toolhome_core::models::{RuntimeStatus, ServerKind};
     let path = mirror_path();
-    let store = SqliteStore::open(
-        &path,
-        toolhome_crypto::SecretBox::new(&mirror_key(node_id)),
-    )
-    .await?;
+    let store =
+        SqliteStore::open(&path, toolhome_crypto::SecretBox::new(&mirror_key(node_id))).await?;
     let servers: Vec<ServerRecord> = store
         .list_servers()
         .await?
@@ -615,7 +624,9 @@ impl ServerHandler for LocalGateway {
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         if self.mode == McpToolMode::Compact {
-            return Ok(ListToolsResult::with_all_items(toolhome_gateway::compact_tools()));
+            return Ok(ListToolsResult::with_all_items(
+                toolhome_gateway::compact_tools(),
+            ));
         }
         let mut tools: Vec<Tool> = Vec::new();
         for (server, snapshot) in self.entries.iter() {
@@ -635,7 +646,9 @@ impl ServerHandler for LocalGateway {
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         if self.mode == McpToolMode::Compact {
-            return Ok(CallToolResponse::Complete(self.compact_call(&request).await?));
+            return Ok(CallToolResponse::Complete(
+                self.compact_call(&request).await?,
+            ));
         }
         // Resolve the exposed aggregate name back to one server and one upstream
         // tool, then spawn that server for the call. Children are not kept warm:
@@ -785,11 +798,13 @@ mod tests {
         let servers = gateway.compact_call(&req).await.unwrap();
         let value = servers.structured_content.unwrap();
         assert_eq!(value["kind"], "servers");
-        assert!(value["servers"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|s| s["name"] == "gh"));
+        assert!(
+            value["servers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s["name"] == "gh")
+        );
 
         req.arguments = Some(
             serde_json::from_value(serde_json::json!({"action": "find", "query": "search code"}))
@@ -797,15 +812,18 @@ mod tests {
         );
         let found = gateway.compact_call(&req).await.unwrap();
         let value = found.structured_content.unwrap();
-        assert!(value["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|t| t["tool"] == "gh_search-5fcode"));
+        assert!(
+            value["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["tool"] == "gh_search-5fcode")
+        );
 
         req.name = "exec".into();
-        req.arguments =
-            Some(serde_json::from_value(serde_json::json!({"tool": "nope", "arguments": {}})).unwrap());
+        req.arguments = Some(
+            serde_json::from_value(serde_json::json!({"tool": "nope", "arguments": {}})).unwrap(),
+        );
         let unknown = gateway.compact_call(&req).await.unwrap();
         assert_eq!(unknown.is_error, Some(true));
         assert_eq!(unknown.structured_content.unwrap()["code"], "unknown_tool");

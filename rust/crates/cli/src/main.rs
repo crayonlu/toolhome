@@ -964,10 +964,9 @@ async fn request_at(
 /// mirror entries are left untouched, so a routine start stays cheap.
 async fn sync_node_mirror(cli: &Cli, http: &Client, label: &str) -> Result<()> {
     use toolhome_core::models::ServerKind;
-    let servers: Vec<toolhome_core::models::ServerRecord> = serde_json::from_value(
-        request(cli, http, Method::GET, "/api/v1/servers", None).await?,
-    )
-    .context("invalid /api/v1/servers response")?;
+    let servers: Vec<toolhome_core::models::ServerRecord> =
+        serde_json::from_value(request(cli, http, Method::GET, "/api/v1/servers", None).await?)
+            .context("invalid /api/v1/servers response")?;
     let mirror = toolhome_node::mirror_path();
     let store = toolhome_store::SqliteStore::open(
         &mirror,
