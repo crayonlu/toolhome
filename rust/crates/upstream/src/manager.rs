@@ -928,7 +928,7 @@ impl UpstreamManager {
                 // arrive on the session stream.
                 config.allow_stateless = matches!(protocol_mode, ProtocolMode::Modern);
                 if let Some(authorization) = resolved.headers.get("authorization") {
-                    config.auth_header = Some(authorization.clone());
+                    config.auth_header = Some(bearer_token(authorization));
                 }
                 for (name, value) in &resolved.headers {
                     if name.eq_ignore_ascii_case("authorization") {
@@ -1218,5 +1218,33 @@ impl From<rmcp::service::ServiceError> for UpstreamError {
         } else {
             Self::Protocol(text)
         }
+    }
+}
+
+/// rmcp adds `Bearer ` itself, so the configured header value is reduced to the
+/// token. A prefixed value would otherwise become "Bearer Bearer <token>".
+fn bearer_token(value: &str) -> String {
+    let trimmed = value.trim();
+    trimmed
+        .strip_prefix("Bearer ")
+        .or_else(|| trimmed.strip_prefix("bearer "))
+        .unwrap_or(trimmed)
+        .to_string()
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::bearer_token;
+
+    #[test]
+    fn a_prefixed_authorization_value_is_reduced_to_its_token() {
+        assert_eq!(bearer_token("Bearer abc"), "abc");
+        assert_eq!(bearer_token("bearer abc"), "abc");
+        assert_eq!(bearer_token("  Bearer abc  "), "abc");
+    }
+
+    #[test]
+    fn a_bare_token_passes_through() {
+        assert_eq!(bearer_token("abc"), "abc");
     }
 }

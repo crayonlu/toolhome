@@ -912,6 +912,17 @@ pub async fn refresh_if_expired(
     if let Some(scope) = &payload.granted_scope {
         form.push(("scope".to_string(), scope.clone()));
     }
+    // RFC 8707: an authorization server that binds tokens to a resource
+    // requires the same indicator on refresh.
+    if let Some(resource) = payload.resource_url.clone().or_else(|| {
+        payload.discovery_state.as_ref().and_then(|state| {
+            state["resourceMetadata"]["resource"]
+                .as_str()
+                .map(ToOwned::to_owned)
+        })
+    }) {
+        form.push(("resource".to_string(), resource));
+    }
     let mut request = http
         .post(&endpoint)
         .timeout(std::time::Duration::from_secs(15))

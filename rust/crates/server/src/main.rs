@@ -101,30 +101,35 @@ async fn warm_up(state: &AppState) {
     let Ok(servers) = state.store.list_servers().await else {
         return;
     };
-    let mut set = tokio::task::JoinSet::new();
-    for server in servers {
-        if !server.enabled {
-            continue;
-        }
-        if server.is_host_hosted() {
-            let upstreams = state.upstreams.clone();
-            set.spawn(async move {
-                if let Err(error) = upstreams.refresh(&server).await {
-                    tracing::warn!("warm-up refresh failed for {}: {error}", server.slug);
+    // Two at a time: discovery writes snapshots and runtime state, and a wider
+    // fan-out makes SQLite report `database is locked` instead of waiting.
+    for chunk in servers.chunks(2) {
+        let mut set = tokio::task::JoinSet::new();
+        for server in chunk {
+            let server = server.clone();
+            if !server.enabled {
+                continue;
+            }
+            if server.is_host_hosted() {
+                let upstreams = state.upstreams.clone();
+                set.spawn(async move {
+                    if let Err(error) = upstreams.refresh(&server).await {
+                        tracing::warn!("warm-up refresh failed for {}: {error}", server.slug);
+                    }
+                });
+            } else if let Ok(Some(runtime)) = state.store.get_runtime_state(&server.id).await {
+                // A server placed on a node runs elsewhere: any state this host
+                // recorded is stale and must not be judged as readiness.
+                if runtime.status != toolhome_core::models::RuntimeStatus::Unknown
+                    || runtime.last_error.is_some()
+                {
+                    let cleared = toolhome_core::models::RuntimeState::unknown(server.id.clone());
+                    let _ = state.store.save_runtime_state(&cleared).await;
                 }
-            });
-        } else if let Ok(Some(runtime)) = state.store.get_runtime_state(&server.id).await {
-            // A server placed on a node runs elsewhere: any state this host
-            // recorded is stale and must not be judged as readiness.
-            if runtime.status != toolhome_core::models::RuntimeStatus::Unknown
-                || runtime.last_error.is_some()
-            {
-                let cleared = toolhome_core::models::RuntimeState::unknown(server.id.clone());
-                let _ = state.store.save_runtime_state(&cleared).await;
             }
         }
+        while set.join_next().await.is_some() {}
     }
-    while set.join_next().await.is_some() {}
 }
 
 /// Refreshes OAuth access tokens before they expire and reconnects the servers
