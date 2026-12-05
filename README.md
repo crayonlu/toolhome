@@ -2,6 +2,8 @@
 
 > **🌐 Language: English · [中文](README.zh.md)**
 
+[![ToolHome on Glama](https://glama.ai/mcp/servers/crayonlu/toolhome/badges/score.svg)](https://glama.ai/mcp/servers/crayonlu/toolhome)
+
 ToolHome is a single-user, self-hosted control plane for MCP servers and Hosted CLIs. Manage upstream MCP capabilities, platform CLIs such as Azure `az`, GitHub `gh`, and Tailscale, and their encrypted credentials in one place.
 
 It exposes two data planes:
@@ -20,6 +22,10 @@ npx skills add crayonlu/toolhome -g -y
 ```
 
 This gives the agent knowledge of all CLI commands, OAuth flows, Market installation, troubleshooting, and deployment patterns. The agent will know when and how to use ToolHome without manual instructions.
+
+## Explore tools on Glama
+
+Browse ToolHome's tool catalog and quality score on [Glama](https://glama.ai/mcp/servers/crayonlu/toolhome), and try the tools online with MCP Inspector.
 
 ## Web Console
 
