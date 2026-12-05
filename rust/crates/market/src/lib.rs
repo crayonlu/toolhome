@@ -309,6 +309,9 @@ async fn install_entry(
     let package = installer["package"].as_str().unwrap_or("");
     let bin = installer["bin"].as_str().unwrap_or("");
     let step = format!("installing {kind} {package}@{version}");
+    // The same canonical fingerprint the TypeScript server stored, so
+    // `market updates` keeps reporting "up to date" after a Rust install.
+    let recipe_revision = toolhome_core::stable_json::fingerprint(entry);
 
     match kind {
         "npm" | "uvx" => {
@@ -431,7 +434,14 @@ async fn install_entry(
             })
             .await?;
         store
-            .create_installation(id, version, "cli", &record.id, credential_id.as_deref())
+            .create_installation(
+                id,
+                version,
+                &recipe_revision,
+                "cli",
+                &record.id,
+                credential_id.as_deref(),
+            )
             .await?;
     } else {
         let transport = if let Some(url) = entry["url"].as_str() {
@@ -468,7 +478,14 @@ async fn install_entry(
             })
             .await?;
         store
-            .create_installation(id, version, "server", &record.id, credential_id.as_deref())
+            .create_installation(
+                id,
+                version,
+                &recipe_revision,
+                "server",
+                &record.id,
+                credential_id.as_deref(),
+            )
             .await?;
     }
     Ok(step)
@@ -571,6 +588,61 @@ mod tests {
             .find(|entry| entry["id"] == "github")
             .unwrap();
         assert_eq!(github["kind"], "remote");
+    }
+
+    #[tokio::test]
+    async fn updates_report_no_update_when_the_installed_revision_matches_typescript() {
+        use toolhome_crypto::SecretBox;
+
+        let store = SqliteStore::open_in_memory(SecretBox::new(
+            "market-test-master-key-0000000000000000000001",
+        ))
+        .await
+        .unwrap();
+        let catalog: Vec<Value> = serde_json::from_str(CATALOG_JSON).unwrap();
+        let oracle: Value =
+            serde_json::from_str(include_str!("../../../parity/market-fingerprints.json")).unwrap();
+        let resend = catalog
+            .iter()
+            .find(|entry| entry["id"] == "resend")
+            .unwrap();
+        let version = resend["version"].as_str().unwrap();
+        // The revision the TypeScript server stored for an existing install.
+        store
+            .create_installation(
+                "resend",
+                version,
+                oracle["fingerprints"]["resend"].as_str().unwrap(),
+                "server",
+                "installed-server",
+                None,
+            )
+            .await
+            .unwrap();
+        // A record whose recipe changed after it was installed.
+        store
+            .create_installation(
+                "exa",
+                "0.0.0",
+                "stale-revision",
+                "server",
+                "older-server",
+                None,
+            )
+            .await
+            .unwrap();
+
+        let bin = tempfile::tempdir().unwrap();
+        let service = MarketService::new(store, bin.path().to_path_buf()).unwrap();
+        let rows = service.updates().await.unwrap();
+        let by_id = |id: &str| {
+            rows.iter()
+                .find(|row| row["entryId"] == id)
+                .unwrap_or_else(|| panic!("missing {id}"))
+                .clone()
+        };
+        assert_eq!(by_id("resend")["updateAvailable"], false);
+        assert_eq!(by_id("exa")["updateAvailable"], true);
     }
 
     #[test]

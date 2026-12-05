@@ -295,6 +295,7 @@ impl SqliteStore {
         &self,
         entry_id: &str,
         entry_version: &str,
+        recipe_revision: &str,
         target_type: &str,
         target_id: &str,
         credential_id: Option<&str>,
@@ -303,11 +304,12 @@ impl SqliteStore {
             "INSERT INTO market_installations
              (id, source, entry_id, entry_version, recipe_revision, target_type, target_id,
               credential_id, installed_at)
-             VALUES (?, 'curated', ?, ?, 'v1', ?, ?, ?, ?)",
+             VALUES (?, 'curated', ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(toolhome_core::models::new_id())
         .bind(entry_id)
         .bind(entry_version)
+        .bind(recipe_revision)
         .bind(target_type)
         .bind(target_id)
         .bind(credential_id)
@@ -352,10 +354,17 @@ impl SqliteStore {
             .map_err(|error| AppError::internal(error.to_string()))?;
         Ok(row.map(|row| {
             serde_json::json!({
+                "id": row.get::<String, _>("id"),
+                "source": row.get::<String, _>("source"),
                 "entryId": row.get::<String, _>("entry_id"),
                 "entryVersion": row.get::<String, _>("entry_version"),
+                // Required by `market updates`: without it every install looked
+                // modified against its catalog recipe.
+                "recipeRevision": row.get::<String, _>("recipe_revision"),
                 "targetType": row.get::<String, _>("target_type"),
                 "targetId": row.get::<String, _>("target_id"),
+                "credentialId": row.get::<Option<String>, _>("credential_id"),
+                "installedAt": row.get::<String, _>("installed_at"),
             })
         }))
     }
