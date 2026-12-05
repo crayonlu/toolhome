@@ -15,6 +15,7 @@ http.workspace = true
 toolhome-core = { path = "../core" }
 toolhome-crypto = { path = "../crypto" }
 toolhome-store = { path = "../store" }
+toolhome-gateway = { path = "../gateway" }
 rmcp.workspace = true
 anyhow.workspace = true
 clap.workspace = true

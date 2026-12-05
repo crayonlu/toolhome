@@ -3533,6 +3533,7 @@ dependencies = [
  "tokio",
  "toolhome-core",
  "toolhome-crypto",
+ "toolhome-gateway",
  "toolhome-store",
  "url",
 ]

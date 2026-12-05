@@ -958,6 +958,40 @@ async fn request_at(
     serde_json::from_str(&text).context("invalid JSON response")
 }
 
+/// Keep the local node mirror in step with the control plane: add any node
+/// server that exists on the host but not yet in the mirror, discovering its
+/// capabilities here (the host cannot launch this machine's servers). Existing
+/// mirror entries are left untouched, so a routine start stays cheap.
+async fn sync_node_mirror(cli: &Cli, http: &Client, label: &str) -> Result<()> {
+    use toolhome_core::models::ServerKind;
+    let servers: Vec<toolhome_core::models::ServerRecord> = serde_json::from_value(
+        request(cli, http, Method::GET, "/api/v1/servers", None).await?,
+    )
+    .context("invalid /api/v1/servers response")?;
+    let mirror = toolhome_node::mirror_path();
+    let store = toolhome_store::SqliteStore::open(
+        &mirror,
+        toolhome_crypto::SecretBox::new(&toolhome_node::mirror_key(label)),
+    )
+    .await?;
+    for server in servers.into_iter().filter(|server| {
+        server.enabled
+            && server.kind == ServerKind::Node
+            && server.node_id.as_deref() == Some(label)
+    }) {
+        if store.get_server_by_slug(&server.slug).await?.is_some() {
+            continue;
+        }
+        if let Some(snapshot) = toolhome_node::discover_snapshot(&server).await {
+            if let Err(error) = store.replace_mirror_node(&server, &snapshot).await {
+                eprintln!("mirror sync skipped {}: {error}", server.slug);
+            }
+        }
+    }
+    store.close().await;
+    Ok(())
+}
+
 fn read_json(path: &PathBuf) -> Result<Value> {
     let text = std::fs::read_to_string(path).with_context(|| format!("cannot read {:?}", path))?;
     serde_json::from_str(&text).context("invalid JSON file")
@@ -1652,9 +1686,16 @@ async fn dispatch(cli: &Cli, http: &Client) -> Result<Value> {
                 if tool_mode != "full" && tool_mode != "compact" {
                     return Err(anyhow::anyhow!("--tool-mode must be full or compact"));
                 }
+                let mode = if tool_mode == "compact" {
+                    toolhome_core::config::McpToolMode::Compact
+                } else {
+                    toolhome_core::config::McpToolMode::Full
+                };
                 let label = resolve_node_label(node.as_ref());
-                // The mirror holds this machine's copy; fall back to the main
-                // database when the CLI runs next to the host's own data.
+                // Keep the offline mirror in step with the control plane: add
+                // host node servers that are not in the mirror yet (discovered on
+                // this machine). Existing entries are preserved, so this is cheap.
+                let _ = sync_node_mirror(cli, http, &label).await;
                 let mirror = toolhome_node::mirror_path();
                 let (store, node_filter) = if mirror.exists() {
                     let store = toolhome_store::SqliteStore::open(
@@ -1672,11 +1713,25 @@ async fn dispatch(cli: &Cli, http: &Client) -> Result<Value> {
                     .await?;
                     (store, Some(label.clone()))
                 };
-                let gateway = toolhome_node::LocalGateway::from_store_for_node(
+                let mut gateway = toolhome_node::LocalGateway::from_store_for_node(
                     &store,
                     node_filter.as_deref(),
                 )
                 .await?;
+                gateway.mode = mode;
+                // Refresh node health in the background so the status line
+                // reflects reality. The TTL keeps it from probing on every
+                // start; the probe never blocks serving.
+                if mirror.exists() {
+                    let probe_label = label.clone();
+                    tokio::spawn(async move {
+                        let _ = toolhome_node::probe_and_record(
+                            &probe_label,
+                            Some(std::time::Duration::from_secs(600)),
+                        )
+                        .await;
+                    });
+                }
                 // Credential values are materialized by the host, never stored
                 // in the mirror; a child needs them at spawn time.
                 let mut credential_env = std::collections::BTreeMap::new();
@@ -1703,10 +1758,7 @@ async fn dispatch(cli: &Cli, http: &Client) -> Result<Value> {
                         credential_env.insert(server.slug.clone(), mapped);
                     }
                 }
-                let gateway = toolhome_node::LocalGateway {
-                    credential_env: std::sync::Arc::new(credential_env),
-                    ..gateway
-                };
+                gateway.credential_env = std::sync::Arc::new(credential_env);
                 let service =
                     rmcp::service::serve_server(gateway, rmcp::transport::stdio()).await?;
                 let _ = service.waiting().await;
@@ -2576,8 +2628,11 @@ async fn dispatch(cli: &Cli, http: &Client) -> Result<Value> {
             }
         },
         C::Node { action } => match action {
-            NodeAction::Status { node, .. } => {
+            NodeAction::Status { node, check } => {
                 let node = resolve_node_label(node.as_ref());
+                if *check {
+                    let _ = toolhome_node::probe_and_record(&node, None).await;
+                }
                 toolhome_node::read_node_status(&node).await
             }
             NodeAction::Report { node, .. } => {

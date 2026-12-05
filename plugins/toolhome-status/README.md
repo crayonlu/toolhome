@@ -1,11 +1,17 @@
 # toolhome-status
 
-Shows whether the MCP servers behind ToolHome are actually connected, without
-opening the ToolHome console.
+Two jobs: show whether the MCP servers behind ToolHome are actually connected,
+and make sure the model knows ToolHome exists and how to use it.
 
 - **Status line**: `ToolHome │ upstream 17/18 │ local 6/7 │ cloudflare:unreachable`
 - **Session start**: a `SessionStart` hook adds a `systemMessage` only when
   something is not `ready`, so a healthy start stays quiet.
+- **Always-on guidance**: the plugin ships `rules/toolhome-tools.md`, an
+  always-loaded home rule telling the model what ToolHome is, which entry point
+  to use, and how to discover tools (`search` → `exec`). This is the piece that
+  fixes "the model has a skill but never thinks to use ToolHome": a skill is
+  only invoked when matched, while a rule is injected into the model's context
+  in every session.
 
 Data comes from the `toolhome` CLI you already use (`server list` for the host
 plane, `node status` for this machine). Results are cached for 20 seconds.
@@ -23,12 +29,37 @@ plane, `node status` for this machine). Results are cached for 20 seconds.
    type = "command"
    command = "~/.grok/plugins/toolhome-status/scripts/toolhome-status.mjs"
    refresh_interval = 120
+
+   # Always-on ToolHome guidance for the model. Point extra_rule_dirs at the
+   # plugin's rules folder so the plugin owns the content.
+   [paths]
+   extra_rule_dirs = ["~/.grok/plugins/toolhome-status/rules"]
    ```
 
-2. Restart Grok. The status line is read at startup.
+2. Restart Grok. The status line and rules are read at startup.
 
 The status-line section can only be set by you (or an administrator), not by a
 plugin or a repository, so step 1 is manual.
+
+### Why a rule and not a skill
+
+A plugin can bundle skills, commands, agents, hooks, and MCP servers — but not a
+system prompt. Skills are surfaced by name and invoked only when the description
+matches the task, so an agent that does not realize a capability lives in
+ToolHome simply never calls the skill. Grok loads home rules
+(`~/.grok/rules/*.md` and every directory in `[paths] extra_rule_dirs`) into the
+model's context in every session, so the guidance is always present.
+
+### Prefix-cache stability
+
+The rule is **static and deterministic** — no timestamps, no live server list, no
+counts. It tells the model to *discover* current capabilities at call time via
+`search`/`exec`, so the injected prefix is byte-identical every session and stays
+in the provider's prefix cache. Keeping the live catalog out of the prompt is the
+whole point: a prompt that embedded "which servers/tools exist today" would
+change on every edit and thrash the cache. For the same reason, prefer the
+`compact` tool mode (`search` + `exec`) over `full` — two stable tool schemas
+instead of hundreds that change whenever a server is added or removed.
 
 ## Requirements
 
@@ -44,3 +75,13 @@ plugin or a repository, so step 1 is manual.
 # hook payload (silent when healthy)
 ~/.grok/plugins/toolhome-status/scripts/toolhome-status.mjs --json
 ```
+
+## Related: markitdown on this machine
+
+markitdown is placed on this machine as a `node` server (`nodeId: crayons-air`,
+transport `uvx markitdown-mcp`), so it reads local files. It is exposed through
+`toolhome-local` (`toolhome mcp stdio`): discover it with `search` (action=find),
+then `exec` `markitdown_convert-5fto-5fmarkdown` with a `file:///absolute/path`
+URI. `toolhome mcp stdio` mirrors the control plane at startup and discovers any
+node server the host cannot launch itself, so a newly placed local server shows
+up without extra steps. See `rules/toolhome-tools.md`.

@@ -1957,7 +1957,7 @@ const COMPACT_TOOLS_JSON: &str = r##"[
   }
 ]"##;
 
-fn compact_tools() -> Vec<Tool> {
+pub fn compact_tools() -> Vec<Tool> {
     serde_json::from_str::<Vec<Tool>>(COMPACT_TOOLS_JSON).expect("static compact tool definitions")
 }
 

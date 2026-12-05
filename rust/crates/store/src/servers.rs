@@ -191,6 +191,55 @@ impl SqliteStore {
         self.invalidate_projection_index().await;
         Ok(())
     }
+
+    /// Write one control-plane record into the local node mirror verbatim, with
+    /// the host's id (runtime lookups resolve by id), replacing any prior copy
+    /// by id or slug. The snapshot is stored under the same id. Mirror-only.
+    pub async fn replace_mirror_node(
+        &self,
+        record: &ServerRecord,
+        snapshot: &toolhome_core::models::CapabilitySnapshot,
+    ) -> Result<(), AppError> {
+        let transport = serde_json::to_string(&record.transport)
+            .map_err(|error| AppError::internal(error.to_string()))?;
+        let settings = serde_json::to_string(&record.settings)
+            .map_err(|error| AppError::internal(error.to_string()))?;
+        let mut tx = self.pool.begin().await.map_err(db_error)?;
+        // A previous copy may exist under the same slug with an older id; drop
+        // both so exactly one fresh row remains (the snapshot cascades).
+        sqlx::query("DELETE FROM servers WHERE id = ? OR slug = ?")
+            .bind(&record.id)
+            .bind(&record.slug)
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+        sqlx::query(
+            "INSERT INTO servers
+             (id, slug, name, kind, node_id, transport_json, credential_id, enabled, settings_json, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&record.id)
+        .bind(&record.slug)
+        .bind(&record.name)
+        .bind(record.kind.as_str())
+        .bind(&record.node_id)
+        .bind(transport)
+        .bind(&record.credential_id)
+        .bind(i64::from(record.enabled))
+        .bind(settings)
+        .bind(time::to_iso(record.created_at))
+        .bind(time::to_iso(record.updated_at))
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
+        self.invalidate_snapshot(&record.id).await;
+        self.invalidate_projection_index().await;
+        let mut snapshot = snapshot.clone();
+        snapshot.server_id = record.id.clone();
+        self.save_snapshot(&snapshot).await?;
+        Ok(())
+    }
 }
 
 fn parse_server(row: &sqlx::sqlite::SqliteRow) -> Result<ServerRecord, AppError> {

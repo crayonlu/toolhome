@@ -1,7 +1,7 @@
 {
   "name": "toolhome-status",
-  "version": "0.1.0",
-  "description": "Show ToolHome upstream MCP health in Grok's status line and at session start",
+  "version": "0.2.0",
+  "description": "Show ToolHome upstream MCP health in Grok's status line, and inject always-on guidance so the model discovers and uses ToolHome capabilities",
   "author": {
     "name": "crayonlu"
   }
