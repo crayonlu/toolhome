@@ -121,6 +121,7 @@ jobs:
       - name: Server and Market smoke (Rust binaries)
         run: |
           set -euo pipefail
+          chmod +x bin/toolhome-server bin/toolhome bin/toolhome-node
           DATA=$(mktemp -d)
           TOOLHOME_HOST=127.0.0.1 TOOLHOME_PORT=3399 TOOLHOME_PUBLIC_URL=http://127.0.0.1:3399 \
           TOOLHOME_DATA_DIR="$DATA" TOOLHOME_MASTER_KEY=smoke-master-key-0000000000000000000000000001 \

@@ -14,6 +14,7 @@ tmp/
 bench-results/
 rust/target/
 rust/fixtures/differential/*.sqlite
+!rust/fixtures/differential/snapshot.sqlite
 
 # npm Rust binaries populated by scripts/build-vendor.mjs
 vendor/
