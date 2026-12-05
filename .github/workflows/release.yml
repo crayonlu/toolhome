@@ -1,0 +1,89 @@
+name: Release
+
+# Publishes the npm package on a version tag. The package ships one Rust CLI
+# binary per platform, so the tag build assembles both from native runners
+# before publishing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-darwin:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Build the CLI
+        run: cargo build --release --manifest-path rust/Cargo.toml -p toolhome-cli
+      - name: Stage the darwin-arm64 binary
+        run: |
+          mkdir -p vendor/darwin-arm64
+          cp rust/target/release/toolhome vendor/darwin-arm64/toolhome
+          chmod 0755 vendor/darwin-arm64/toolhome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendor-darwin-arm64
+          path: vendor/darwin-arm64
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Install musl tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+      - name: Build the CLI
+        run: |
+          cargo build --release --target x86_64-unknown-linux-musl \
+            --manifest-path rust/Cargo.toml -p toolhome-cli
+      - name: Stage the linux-x64-musl binary
+        run: |
+          mkdir -p vendor/linux-x64-musl
+          cp rust/target/x86_64-unknown-linux-musl/release/toolhome vendor/linux-x64-musl/toolhome
+          chmod 0755 vendor/linux-x64-musl/toolhome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendor-linux-x64-musl
+          path: vendor/linux-x64-musl
+          if-no-files-found: error
+
+  publish:
+    needs: [build-darwin, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vendor-darwin-arm64
+          path: vendor/darwin-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: vendor-linux-x64-musl
+          path: vendor/linux-x64-musl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag matches the package version
+        run: |
+          node -e 'const p = require("./package.json"); const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ""); if (p.version !== tag) { console.error(`tag ${tag} does not match package.json ${p.version}`); process.exit(1); }'
+      - name: Publish to npm
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
