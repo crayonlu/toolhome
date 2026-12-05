@@ -16,5 +16,6 @@ rust/target/
 rust/fixtures/differential/*.sqlite
 !rust/fixtures/differential/snapshot.sqlite
 
-# npm Rust binaries populated by scripts/build-vendor.mjs
-vendor/
+# npm Rust binaries: the darwin build is committed (CI has no macOS runner),
+# the linux build is produced in the release workflow.
+vendor/linux-*/

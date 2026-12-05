@@ -13,27 +13,6 @@ permissions:
   id-token: write
 
 jobs:
-  build-darwin:
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-      - name: Build the CLI
-        run: cargo build --release --manifest-path rust/Cargo.toml -p toolhome-cli
-      - name: Stage the darwin-arm64 binary
-        run: |
-          mkdir -p vendor/darwin-arm64
-          cp rust/target/release/toolhome vendor/darwin-arm64/toolhome
-          chmod 0755 vendor/darwin-arm64/toolhome
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vendor-darwin-arm64
-          path: vendor/darwin-arm64
-          if-no-files-found: error
-
   build-linux:
     runs-on: ubuntu-latest
     steps:
@@ -64,14 +43,10 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build-darwin, build-linux]
+    needs: [build-linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: vendor-darwin-arm64
-          path: vendor/darwin-arm64
       - uses: actions/download-artifact@v4
         with:
           name: vendor-linux-x64-musl
@@ -80,6 +55,10 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      - name: Verify the committed darwin binary
+        run: |
+          test -f vendor/darwin-arm64/toolhome
+          chmod 0755 vendor/darwin-arm64/toolhome vendor/linux-x64-musl/toolhome
       - name: Check the tag matches the package version
         run: |
           node -e 'const p = require("./package.json"); const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ""); if (p.version !== tag) { console.error(`tag ${tag} does not match package.json ${p.version}`); process.exit(1); }'
