@@ -3470,15 +3470,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "unknown",
-          "protocolVersion": null,
-          "protocolEra": null,
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": null,
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": null
         },
         "nodeReport": null
       },
@@ -3507,15 +3500,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "disabled",
-          "protocolVersion": null,
-          "protocolEra": null,
-          "processId": null,
-          "restartCount": 2,
-          "lastSuccessAt": null,
-          "lastError": "node unreachable",
-          "updatedAt": "<time>"
+          "protocolVersion": null
         },
         "nodeReport": {
           "serverId": "<id>",
@@ -3554,15 +3540,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "ready",
-          "protocolVersion": "2025-06-18",
-          "protocolEra": "legacy",
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": "<time>",
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": "2025-06-18"
         },
         "nodeReport": null
       }
@@ -3599,15 +3578,8 @@
       "createdAt": "<time>",
       "updatedAt": "<time>",
       "runtime": {
-        "serverId": "<id>",
         "status": "ready",
-        "protocolVersion": "2025-06-18",
-        "protocolEra": "legacy",
-        "processId": null,
-        "restartCount": 0,
-        "lastSuccessAt": "<time>",
-        "lastError": null,
-        "updatedAt": "<time>"
+        "protocolVersion": "2025-06-18"
       }
     }
   },
@@ -3836,27 +3808,13 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "ready",
-          "protocolVersion": "2025-06-18",
-          "protocolEra": "legacy",
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": "<time>",
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": "2025-06-18"
         }
       },
       "runtime": {
-        "serverId": "<id>",
         "status": "ready",
-        "protocolVersion": "2025-06-18",
-        "protocolEra": "legacy",
-        "processId": null,
-        "restartCount": 0,
-        "lastSuccessAt": "<time>",
-        "lastError": null,
-        "updatedAt": "<time>"
+        "protocolVersion": "2025-06-18"
       },
       "snapshot": {
         "serverId": "<id>",
@@ -6387,7 +6345,7 @@
           "registryUrl": "https://registry.modelcontextprotocol.io/v0/servers?search=context7&limit=5",
           "name": "ai.smithery/renCosta2025-context7fork",
           "title": null,
-          "description": "Get up-to-date, version-specific documentation and code examples from official sources directly in…",
+          "description": "Get up-to-date, version-specific documentation and code examples from official sources directly in\u2026",
           "version": "1.0.13",
           "websiteUrl": null,
           "repositoryUrl": "https://github.com/renCosta2025/context7fork",

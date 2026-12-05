@@ -3470,15 +3470,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "unknown",
-          "protocolVersion": null,
-          "protocolEra": null,
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": null,
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": null
         },
         "nodeReport": null
       },
@@ -3507,15 +3500,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "disabled",
-          "protocolVersion": null,
-          "protocolEra": null,
-          "processId": null,
-          "restartCount": 2,
-          "lastSuccessAt": null,
-          "lastError": "node unreachable",
-          "updatedAt": "<time>"
+          "protocolVersion": null
         },
         "nodeReport": {
           "serverId": "<id>",
@@ -3554,15 +3540,8 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "ready",
-          "protocolVersion": "2025-06-18",
-          "protocolEra": "legacy",
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": "<time>",
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": "2025-06-18"
         },
         "nodeReport": null
       }
@@ -3599,15 +3578,8 @@
       "createdAt": "<time>",
       "updatedAt": "<time>",
       "runtime": {
-        "serverId": "<id>",
         "status": "ready",
-        "protocolVersion": "2025-06-18",
-        "protocolEra": "legacy",
-        "processId": null,
-        "restartCount": 0,
-        "lastSuccessAt": "<time>",
-        "lastError": null,
-        "updatedAt": "<time>"
+        "protocolVersion": "2025-06-18"
       }
     }
   },
@@ -3836,27 +3808,13 @@
         "createdAt": "<time>",
         "updatedAt": "<time>",
         "runtime": {
-          "serverId": "<id>",
           "status": "ready",
-          "protocolVersion": "2025-06-18",
-          "protocolEra": "legacy",
-          "processId": null,
-          "restartCount": 0,
-          "lastSuccessAt": "<time>",
-          "lastError": null,
-          "updatedAt": "<time>"
+          "protocolVersion": "2025-06-18"
         }
       },
       "runtime": {
-        "serverId": "<id>",
         "status": "ready",
-        "protocolVersion": "2025-06-18",
-        "protocolEra": "legacy",
-        "processId": null,
-        "restartCount": 0,
-        "lastSuccessAt": "<time>",
-        "lastError": null,
-        "updatedAt": "<time>"
+        "protocolVersion": "2025-06-18"
       },
       "snapshot": {
         "serverId": "<id>",
@@ -6387,7 +6345,7 @@
           "registryUrl": "https://registry.modelcontextprotocol.io/v0/servers?search=context7&limit=5",
           "name": "ai.smithery/renCosta2025-context7fork",
           "title": null,
-          "description": "Get up-to-date, version-specific documentation and code examples from official sources directly in…",
+          "description": "Get up-to-date, version-specific documentation and code examples from official sources directly in\u2026",
           "version": "1.0.13",
           "websiteUrl": null,
           "repositoryUrl": "https://github.com/renCosta2025/context7fork",
@@ -6904,7 +6862,7 @@
             "subscribe": false
           }
         },
-        "instructions": "ToolHome aggregates enabled servers in compact mode. tools/list exposes only `search` and `exec`. Discover tools by calling `search` (action=servers | find | describe): action=servers lists usable servers, action=find takes an English task query and optional server=<slug>, and action=describe returns one tool’s complete inputSchema. Then execute the returned identifier by calling `exec` with { tool: <identifier>, arguments: <per its inputSchema> }. Never call a discovery identifier as if it were a tool name on this endpoint. If a query names a provider, pass its slug as server; an unsupported provider or server returns recovery metadata instead of unrelated tools. Use an individual /mcp/{server_slug} endpoint only for exact upstream names and extension semantics.",
+        "instructions": "ToolHome aggregates enabled servers in compact mode. tools/list exposes only `search` and `exec`. Discover tools by calling `search` (action=servers | find | describe): action=servers lists usable servers, action=find takes an English task query and optional server=<slug>, and action=describe returns one tool\u2019s complete inputSchema. Then execute the returned identifier by calling `exec` with { tool: <identifier>, arguments: <per its inputSchema> }. Never call a discovery identifier as if it were a tool name on this endpoint. If a query names a provider, pass its slug as server; an unsupported provider or server returns recovery metadata instead of unrelated tools. Use an individual /mcp/{server_slug} endpoint only for exact upstream names and extension semantics.",
         "resultType": "complete",
         "ttlMs": 0,
         "cacheScope": "private",
@@ -6945,7 +6903,7 @@
           "version": "0.1.0",
           "title": "ToolHome"
         },
-        "instructions": "ToolHome aggregates enabled servers in compact mode. tools/list exposes only `search` and `exec`. Discover tools by calling `search` (action=servers | find | describe): action=servers lists usable servers, action=find takes an English task query and optional server=<slug>, and action=describe returns one tool’s complete inputSchema. Then execute the returned identifier by calling `exec` with { tool: <identifier>, arguments: <per its inputSchema> }. Never call a discovery identifier as if it were a tool name on this endpoint. If a query names a provider, pass its slug as server; an unsupported provider or server returns recovery metadata instead of unrelated tools. Use an individual /mcp/{server_slug} endpoint only for exact upstream names and extension semantics."
+        "instructions": "ToolHome aggregates enabled servers in compact mode. tools/list exposes only `search` and `exec`. Discover tools by calling `search` (action=servers | find | describe): action=servers lists usable servers, action=find takes an English task query and optional server=<slug>, and action=describe returns one tool\u2019s complete inputSchema. Then execute the returned identifier by calling `exec` with { tool: <identifier>, arguments: <per its inputSchema> }. Never call a discovery identifier as if it were a tool name on this endpoint. If a query names a provider, pass its slug as server; an unsupported provider or server returns recovery metadata instead of unrelated tools. Use an individual /mcp/{server_slug} endpoint only for exact upstream names and extension semantics."
       },
       "id": 1
     }
@@ -7030,7 +6988,7 @@
           {
             "name": "exec",
             "title": "ToolHome execution: exec",
-            "description": "ToolHome gateway execution. Run one upstream tool previously returned by `search` action=find/describe: pass its exact `tool` identifier and an `arguments` object matching that tool’s `inputSchema`. Calling an identifier as a tool name on this endpoint fails; `exec` is the only execution path here. This tool may read or write depending on the target; upstream annotations appear in discovery results.",
+            "description": "ToolHome gateway execution. Run one upstream tool previously returned by `search` action=find/describe: pass its exact `tool` identifier and an `arguments` object matching that tool\u2019s `inputSchema`. Calling an identifier as a tool name on this endpoint fails; `exec` is the only execution path here. This tool may read or write depending on the target; upstream annotations appear in discovery results.",
             "inputSchema": {
               "type": "object",
               "properties": {

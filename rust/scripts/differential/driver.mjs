@@ -307,6 +307,15 @@ function collapse(value) {
   if (Array.isArray(value)) return value.map(collapse);
   if (value && typeof value === 'object') {
     for (const key of Object.keys(value)) value[key] = collapse(value[key]);
+    // Live process state (pid, start time, platform-specific error text) is
+    // environment, not contract; keep the status and negotiated version.
+    if (value.runtime && typeof value.runtime === 'object') {
+      const runtime = value.runtime;
+      value.runtime = {
+        status: runtime.status,
+        ...(runtime.protocolVersion === undefined ? {} : { protocolVersion: runtime.protocolVersion }),
+      };
+    }
     return value;
   }
   if (typeof value === 'string') {
