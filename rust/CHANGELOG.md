@@ -3,6 +3,24 @@
 All notable changes to the Rust rewrite are recorded here. The work lives on
 branch `rust-rewrite`; `main` was never moved.
 
+## [Unreleased] — 2026-12-05 (cutover fixes)
+
+### Fixed — found by booting the Rust image on the real production volume
+
+- The image copies CI-built binaries and CI artifacts drop the executable bit,
+  so the container exited 126. The Dockerfile chmods all three binaries and the
+  deploy verifies them from inside the container.
+- A database written before the rename carries `mcp-home-master-key-check`; it
+  decrypts fine but was rejected as a wrong key, so the server refused to open
+  the volume. Both marker names are accepted, with tests for the legacy marker
+  and for a genuinely wrong key.
+- OAuth access tokens are refreshed on demand before an upstream request (and
+  the sweep now runs immediately at startup), so a token that expired while the
+  previous server ran no longer surfaces as `Auth required`.
+- Startup warms up every enabled host-hosted server concurrently and clears
+  stale state left for node-hosted ones, so `/readyz` and the console reflect
+  the whole set at boot instead of waiting for first use.
+
 ## [Unreleased] — 2026-12-05 (cutover)
 
 ### Added — the last CLI surfaces and the production image

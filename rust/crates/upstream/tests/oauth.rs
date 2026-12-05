@@ -535,3 +535,69 @@ async fn a_resource_without_an_authorization_server_is_rejected_early() {
             .contains("publishes no OAuth authorization server")
     );
 }
+
+#[tokio::test]
+async fn an_expired_token_is_refreshed_before_use() {
+    let (issuer, as_state, handle) = authorization_server().await;
+    let (store, credential_id, _) = fixture(&format!("{issuer}/mcp")).await;
+    let oauth = service(&store, "https://toolhome.test/");
+    let BeginOutcome::AuthorizationRequired { .. } =
+        oauth.begin(&credential_id, None, false).await.unwrap()
+    else {
+        panic!("expected pending");
+    };
+    let stored = store
+        .get_credential_payload(&credential_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let CredentialPayload::OAuth(pending) = stored.payload else {
+        panic!("oauth payload");
+    };
+    as_state.codes.lock().unwrap().push("code-1".into());
+    oauth
+        .callback(
+            &credential_id,
+            "code-1",
+            pending.state.as_deref().unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+
+    // Expire the token, then let the on-demand refresh renew it.
+    let stored = store
+        .get_credential_payload(&credential_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let CredentialPayload::OAuth(mut expired) = stored.payload else {
+        panic!("oauth payload");
+    };
+    expired.expires_at = Some(chrono::Utc::now() - chrono::Duration::seconds(30));
+    store
+        .update_credential(
+            &credential_id,
+            toolhome_core::models::UpdateCredentialInput {
+                name: None,
+                payload: Some(CredentialPayload::OAuth(expired.clone())),
+            },
+        )
+        .await
+        .unwrap();
+
+    let refreshed = toolhome_upstream::oauth::refresh_if_expired(&store, &credential_id, &expired)
+        .await
+        .unwrap();
+    assert_eq!(refreshed.access_token.as_deref(), Some("access-2"));
+    let stored = store
+        .get_credential_payload(&credential_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let CredentialPayload::OAuth(saved) = stored.payload else {
+        panic!("oauth payload");
+    };
+    assert_eq!(saved.access_token.as_deref(), Some("access-2"));
+    handle.abort();
+}

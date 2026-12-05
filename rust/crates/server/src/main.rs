@@ -95,6 +95,38 @@ async fn runtime() -> Result<(RuntimeConfig, AppState)> {
     Ok((config, state))
 }
 
+/// Connects every enabled host-hosted server once and clears the state another
+/// machine left behind for its node servers.
+async fn warm_up(state: &AppState) {
+    let Ok(servers) = state.store.list_servers().await else {
+        return;
+    };
+    let mut set = tokio::task::JoinSet::new();
+    for server in servers {
+        if !server.enabled {
+            continue;
+        }
+        if server.is_host_hosted() {
+            let upstreams = state.upstreams.clone();
+            set.spawn(async move {
+                if let Err(error) = upstreams.refresh(&server).await {
+                    tracing::warn!("warm-up refresh failed for {}: {error}", server.slug);
+                }
+            });
+        } else if let Ok(Some(runtime)) = state.store.get_runtime_state(&server.id).await {
+            // A server placed on a node runs elsewhere: any state this host
+            // recorded is stale and must not be judged as readiness.
+            if runtime.status != toolhome_core::models::RuntimeStatus::Unknown
+                || runtime.last_error.is_some()
+            {
+                let cleared = toolhome_core::models::RuntimeState::unknown(server.id.clone());
+                let _ = state.store.save_runtime_state(&cleared).await;
+            }
+        }
+    }
+    while set.join_next().await.is_some() {}
+}
+
 /// Refreshes OAuth access tokens before they expire and reconnects the servers
 /// that use them, once per configured interval.
 fn start_oauth_refresh_sweep(state: &AppState, interval_seconds: u64) {
@@ -102,9 +134,6 @@ fn start_oauth_refresh_sweep(state: &AppState, interval_seconds: u64) {
     tokio::spawn(async move {
         let interval = std::time::Duration::from_secs(interval_seconds.max(1));
         let mut ticker = tokio::time::interval(interval);
-        // The first tick fires immediately; wait for the first real interval so
-        // startup is never blocked behind token refreshes.
-        ticker.tick().await;
         loop {
             ticker.tick().await;
             let oauth = toolhome_upstream::oauth::UpstreamOAuth::new(
@@ -156,6 +185,13 @@ async fn serve() -> Result<()> {
         })
         .init();
     let (config, state) = runtime().await?;
+    // The TypeScript application connects every enabled host-hosted server while
+    // it boots, so `/readyz` and the console reflect the whole set. Do the same,
+    // concurrently, without holding up the listener.
+    let warm_state = state.clone();
+    tokio::spawn(async move {
+        warm_up(&warm_state).await;
+    });
     let address = format!("{}:{}", config.host, config.port);
     let listener = TcpListener::bind(&address)
         .await

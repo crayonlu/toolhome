@@ -883,11 +883,28 @@ impl UpstreamManager {
         profile: &str,
     ) -> Result<ConnectionSlot, AppError> {
         let credential = match &server.credential_id {
-            Some(id) => self
-                .store
-                .get_credential_payload(id)
-                .await?
-                .map(|stored| stored.payload),
+            Some(id) => {
+                let stored = self.store.get_credential_payload(id).await?;
+                match stored {
+                    Some(stored) => match stored.payload {
+                        toolhome_core::models::CredentialPayload::OAuth(ref oauth) => {
+                            let refreshed =
+                                crate::oauth::refresh_if_expired(&self.store, id, oauth)
+                                    .await
+                                    .unwrap_or_else(|error| {
+                                        tracing::warn!(
+                                            "OAuth refresh failed for {id}: {}",
+                                            error.message
+                                        );
+                                        oauth.clone()
+                                    });
+                            Some(toolhome_core::models::CredentialPayload::OAuth(refreshed))
+                        }
+                        other => Some(other),
+                    },
+                    None => None,
+                }
+            }
             None => None,
         };
         let resolved = resolve_credential(credential.as_ref());
