@@ -209,7 +209,7 @@ jobs:
           install -d -m 700 "$HOME/.ssh"
           printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/deploy_key"
           chmod 600 "$HOME/.ssh/deploy_key"
-          tar -czf - gh-cli-image.tar.gz bin dist web/dist package.json package-lock.json Dockerfile \
+          tar -czf - gh-cli-image.tar.gz bin web/dist package.json Dockerfile \
             | ssh -i "$HOME/.ssh/deploy_key" \
                 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
                 -o ConnectTimeout=20 -o ServerAliveInterval=15 \
