@@ -108,6 +108,16 @@ async fn authorization_server() -> (String, Arc<AsState>, tokio::task::JoinHandl
                             })),
                         )
                     } else {
+                        // Resource-bound authorization servers (Notion,
+                        // Cloudflare) reject a refresh that omits the RFC 8707
+                        // resource indicator, so the fixture rejects it too.
+                        let expected = format!("{}/mcp", state.base);
+                        if values.get("resource").map(String::as_str) != Some(expected.as_str()) {
+                            return (
+                                axum::http::StatusCode::BAD_REQUEST,
+                                Json(json!({"error": "invalid_target"})),
+                            );
+                        }
                         (
                             axum::http::StatusCode::OK,
                             Json(json!({

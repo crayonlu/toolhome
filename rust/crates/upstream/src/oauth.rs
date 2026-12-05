@@ -426,6 +426,12 @@ impl<'a> UpstreamOAuth<'a> {
         if let Some(scope) = &payload.granted_scope {
             form.push(("scope".to_string(), scope.clone()));
         }
+        // RFC 8707: a resource-bound authorization server (Notion, Cloudflare)
+        // rejects a refresh that does not repeat the protected resource, even
+        // when the original authorization carried it.
+        if let Some(resource) = &payload.resource_url {
+            form.push(("resource".to_string(), resource.clone()));
+        }
         let token = self
             .token_request(credential_id, &endpoint, form, payload)
             .await?;
