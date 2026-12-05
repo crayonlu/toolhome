@@ -1,6 +1,7 @@
 {
   "name": "toolhome",
-  "version": "0.7.13",
+  "version": "0.7.14",
+  "mcpName": "io.github.crayonlu/toolhome",
   "description": "Self-hosted home for remote-native and home-hosted MCP servers and CLIs.",
   "type": "module",
   "bin": {
