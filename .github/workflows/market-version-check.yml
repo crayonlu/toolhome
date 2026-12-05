@@ -16,12 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - run: npm ci
       - name: Check upstream registries
         run: |
           set -o pipefail
-          npx tsx scripts/check-market-versions.ts | tee market-versions.json
+          node scripts/check-market-versions.mjs | tee market-versions.json
       - name: Summarize version differences
         if: always()
         run: |

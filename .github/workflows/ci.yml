@@ -22,14 +22,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Server deps
-        run: npm ci
-      - name: Server typecheck
-        run: npm run check
-      - name: Server build for process tests
-        run: npm run build:server
-      - name: Server tests
-        run: npm run test
+          cache-dependency-path: web/package-lock.json
       - name: Web deps
         working-directory: web
         run: npm ci
@@ -79,19 +72,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Server deps and build
+      - name: Build the CLI and server
         run: |
-          npm ci
-          npm run build:server
-      - name: Rust server build
-        run: cargo build --release --manifest-path rust/Cargo.toml -p toolhome-server
-      - name: Differential parity
-        run: BUILD=0 SEED=1 rust/scripts/differential/run.sh
+          cargo build --release --manifest-path rust/Cargo.toml -p toolhome-cli -p toolhome-server
+      - name: CLI inventory parity
+        run: node rust/scripts/parity/cli-parity.mjs
+      - name: Differential parity against the recorded TypeScript baseline
+        run: BUILD=0 SEED=0 rust/scripts/differential/run.sh
 
   docker:
     if: github.event_name != 'pull_request'
@@ -106,10 +97,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Build server dist
-        run: |
-          npm ci
-          npm run build:server
+          cache-dependency-path: web/package-lock.json
       - name: Build web dist
         working-directory: web
         run: |
@@ -128,19 +116,25 @@ jobs:
           name: toolhome-build
           path: |
             bin
-            dist
             web/dist
           if-no-files-found: error
-      - name: Install uv (for the real-market smoke test)
+      - name: Server and Market smoke (Rust binaries)
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Curated install smoke test
-        run: npm run smoke:market
+          set -euo pipefail
+          DATA=$(mktemp -d)
+          TOOLHOME_HOST=127.0.0.1 TOOLHOME_PORT=3399 TOOLHOME_PUBLIC_URL=http://127.0.0.1:3399 \
+          TOOLHOME_DATA_DIR="$DATA" TOOLHOME_MASTER_KEY=smoke-master-key-0000000000000000000000000001 \
+          TOOLHOME_BOOTSTRAP_CONTROL_KEY=tch_ctl_smoke-key-0000000000000000000000000001 \
+          TOOLHOME_WEB_DIR="$PWD/web/dist" TOOLHOME_LOG_LEVEL=error ./bin/toolhome-server serve &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:3399/healthz >/dev/null 2>&1 && break; sleep 1; done
+          ./bin/toolhome --control-key tch_ctl_smoke-key-0000000000000000000000000001 \
+            --url http://127.0.0.1:3399 market list >/dev/null
+          ./bin/toolhome-server --version
+          ./bin/toolhome --version
       - name: Verify self-hosted GitHub CLI image recipe
         run: |
-          node --input-type=module -e 'import { marketCatalog } from "./dist/server/market/catalog.js"; process.stdout.write(marketCatalog.find(entry => entry.id === "gh-cli").installer.dockerfile)' | docker build -t toolhome-gh-cli-smoke -
-          docker run --rm toolhome-gh-cli-smoke --version
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const catalog = JSON.parse(readFileSync("rust/crates/market/catalog.json", "utf8")); process.stdout.write(catalog.find((entry) => entry.id === "gh-cli").installer.dockerfile)' | docker build -t toolhome-gh-cli-smoke -
+          docker run --rm --entrypoint gh toolhome-gh-cli-smoke --version
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Log in to GHCR

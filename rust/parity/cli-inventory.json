@@ -1,0 +1,674 @@
+{
+  "impl": "ts",
+  "commands": {
+    "<root>": {
+      "options": [
+        "--help",
+        "--key",
+        "--output",
+        "--url",
+        "--version"
+      ],
+      "commands": [
+        "server",
+        "cli",
+        "mcp",
+        "node",
+        "credential",
+        "control-key",
+        "access-key",
+        "capability",
+        "config",
+        "harness",
+        "migrate",
+        "endpoint",
+        "market",
+        "status",
+        "doctor",
+        "events",
+        "calls",
+        "api",
+        "auth",
+        "mcp-call"
+      ]
+    },
+    "server": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "get",
+        "add",
+        "update",
+        "delete",
+        "test",
+        "enable",
+        "disable",
+        "refresh",
+        "restart",
+        "capabilities",
+        "status",
+        "logs",
+        "endpoint"
+      ]
+    },
+    "server list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server get": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server add": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server update": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server delete": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server test": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server enable": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server disable": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server refresh": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server restart": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server capabilities": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server status": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server logs": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "server endpoint": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "get",
+        "add",
+        "adopt",
+        "export-state",
+        "import-state",
+        "sync",
+        "update",
+        "delete",
+        "enable",
+        "disable",
+        "status",
+        "exec"
+      ]
+    },
+    "cli list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli get": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli add": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli adopt": {
+      "options": [
+        "--dry-run",
+        "--force",
+        "--help",
+        "--to",
+        "--to-key"
+      ],
+      "commands": []
+    },
+    "cli export-state": {
+      "options": [
+        "--help",
+        "--to",
+        "--to-key",
+        "--volume"
+      ],
+      "commands": []
+    },
+    "cli import-state": {
+      "options": [
+        "--help",
+        "--to",
+        "--to-key",
+        "--volume"
+      ],
+      "commands": []
+    },
+    "cli sync": {
+      "options": [
+        "--dry-run",
+        "--force",
+        "--help",
+        "--to",
+        "--to-key"
+      ],
+      "commands": []
+    },
+    "cli update": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli delete": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli enable": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli disable": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli status": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "cli exec": {
+      "options": [
+        "--help",
+        "--max-output-bytes",
+        "--stdin",
+        "--stdin-file",
+        "--timeout"
+      ],
+      "commands": []
+    },
+    "mcp": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "launch",
+        "stdio"
+      ]
+    },
+    "mcp launch": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "mcp stdio": {
+      "options": [
+        "--help",
+        "--node",
+        "--tool-mode"
+      ],
+      "commands": []
+    },
+    "node": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "report",
+        "status"
+      ]
+    },
+    "node report": {
+      "options": [
+        "--help",
+        "--node"
+      ],
+      "commands": []
+    },
+    "node status": {
+      "options": [
+        "--check",
+        "--help",
+        "--node"
+      ],
+      "commands": []
+    },
+    "credential": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "get",
+        "add",
+        "update",
+        "delete",
+        "test",
+        "revoke",
+        "authorize"
+      ]
+    },
+    "credential list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential get": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential add": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential update": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential delete": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential test": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential revoke": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "credential authorize": {
+      "options": [
+        "--force",
+        "--help",
+        "--no-open",
+        "--no-wait",
+        "--server",
+        "--timeout"
+      ],
+      "commands": []
+    },
+    "control-key": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "create",
+        "revoke"
+      ]
+    },
+    "control-key list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "control-key create": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "control-key revoke": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "access-key": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "create",
+        "revoke"
+      ]
+    },
+    "access-key list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "access-key create": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "access-key revoke": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "capability": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "config": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "export",
+        "import",
+        "import-harness"
+      ]
+    },
+    "config export": {
+      "options": [
+        "--help",
+        "--include-secrets"
+      ],
+      "commands": []
+    },
+    "config import": {
+      "options": [
+        "--dry-run",
+        "--help",
+        "--mode",
+        "--upsert"
+      ],
+      "commands": []
+    },
+    "config import-harness": {
+      "options": [
+        "--help",
+        "--node",
+        "--preview",
+        "--upsert"
+      ],
+      "commands": []
+    },
+    "harness": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "import"
+      ]
+    },
+    "harness list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "harness import": {
+      "options": [
+        "--harness",
+        "--help",
+        "--include-gateways",
+        "--issue-access-key",
+        "--node",
+        "--preview",
+        "--upsert",
+        "--write-back"
+      ],
+      "commands": []
+    },
+    "migrate": {
+      "options": [
+        "--dry-run",
+        "--help",
+        "--issue-access-key",
+        "--planes",
+        "--reset-oauth-clients",
+        "--to",
+        "--to-key",
+        "--with-state"
+      ],
+      "commands": []
+    },
+    "endpoint": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "aggregate",
+        "server"
+      ]
+    },
+    "endpoint aggregate": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "endpoint server": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "market": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "registry",
+        "install",
+        "uninstall",
+        "updates",
+        "update"
+      ]
+    },
+    "market list": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "market registry": {
+      "options": [
+        "--help",
+        "--limit",
+        "--name"
+      ],
+      "commands": []
+    },
+    "market install": {
+      "options": [
+        "--help",
+        "--set"
+      ],
+      "commands": []
+    },
+    "market uninstall": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "market updates": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "market update": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "status": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "doctor": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "events": {
+      "options": [
+        "--help",
+        "--limit"
+      ],
+      "commands": []
+    },
+    "calls": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "list",
+        "stats"
+      ]
+    },
+    "calls list": {
+      "options": [
+        "--endpoint",
+        "--help",
+        "--limit",
+        "--server",
+        "--status",
+        "--tool"
+      ],
+      "commands": []
+    },
+    "calls stats": {
+      "options": [
+        "--from",
+        "--help",
+        "--server",
+        "--to",
+        "--tool"
+      ],
+      "commands": []
+    },
+    "api": {
+      "options": [
+        "--body",
+        "--help"
+      ],
+      "commands": []
+    },
+    "auth": {
+      "options": [
+        "--help"
+      ],
+      "commands": [
+        "login",
+        "logout"
+      ]
+    },
+    "auth login": {
+      "options": [
+        "--control-key",
+        "--help",
+        "--url"
+      ],
+      "commands": []
+    },
+    "auth logout": {
+      "options": [
+        "--help"
+      ],
+      "commands": []
+    },
+    "mcp-call": {
+      "options": [
+        "--access-key",
+        "--args",
+        "--args-stdin",
+        "--help",
+        "--json",
+        "--server",
+        "--timeout-ms"
+      ],
+      "commands": []
+    }
+  }
+}

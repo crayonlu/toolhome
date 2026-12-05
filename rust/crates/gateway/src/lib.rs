@@ -500,7 +500,8 @@ impl Gateway {
             None => {
                 let entries = self.entries().await?;
                 let mut prompts: Vec<Prompt> = Vec::new();
-                let mut failed = 0usize;
+                let mut failed_servers: Vec<String> = Vec::new();
+                let mut stale_servers: Vec<String> = Vec::new();
                 for (server, snapshot) in &entries {
                     if snapshot
                         .capabilities
@@ -519,8 +520,9 @@ impl Gateway {
                         }
                         Err(_) => {
                             if snapshot.prompts.is_empty() {
-                                failed += 1;
+                                failed_servers.push(server.slug.clone());
                             } else {
+                                stale_servers.push(server.slug.clone());
                                 for mut prompt in snapshot.prompts.clone() {
                                     prompt.name =
                                         naming::aggregate_name(&server.slug, &prompt.name).into();
@@ -530,7 +532,10 @@ impl Gateway {
                         }
                     }
                 }
-                if failed > 0 && failed == entries.len() && prompts.is_empty() {
+                if !failed_servers.is_empty()
+                    && failed_servers.len() == entries.len()
+                    && prompts.is_empty()
+                {
                     return Err(AppError::new(
                         CoreErrorCode::CatalogUnavailable,
                         String::from("Every upstream failed to list capabilities"),
@@ -541,6 +546,7 @@ impl Gateway {
                 let page = self.page(prompts, cursor, &key)?;
                 let mut result = ListPromptsResult::with_all_items(page.items);
                 result.next_cursor = page.next_cursor.map(Into::into);
+                result.meta = aggregate_list_meta(&failed_servers, &stale_servers);
                 Ok(result)
             }
         }
@@ -569,7 +575,8 @@ impl Gateway {
             None => {
                 let entries = self.entries().await?;
                 let mut resources: Vec<Resource> = Vec::new();
-                let mut failed = 0usize;
+                let mut failed_servers: Vec<String> = Vec::new();
+                let mut stale_servers: Vec<String> = Vec::new();
                 for (server, snapshot) in &entries {
                     if snapshot
                         .capabilities
@@ -589,8 +596,9 @@ impl Gateway {
                         }
                         Err(_) => {
                             if snapshot.resources.is_empty() {
-                                failed += 1;
+                                failed_servers.push(server.slug.clone());
                             } else {
+                                stale_servers.push(server.slug.clone());
                                 for mut resource in snapshot.resources.clone() {
                                     resource.uri =
                                         naming::virtual_resource_uri(&server.slug, &resource.uri)
@@ -601,7 +609,10 @@ impl Gateway {
                         }
                     }
                 }
-                if failed > 0 && failed == entries.len() && resources.is_empty() {
+                if !failed_servers.is_empty()
+                    && failed_servers.len() == entries.len()
+                    && resources.is_empty()
+                {
                     return Err(AppError::new(
                         CoreErrorCode::CatalogUnavailable,
                         String::from("Every upstream failed to list capabilities"),
@@ -612,6 +623,7 @@ impl Gateway {
                 let page = self.page(resources, cursor, &key)?;
                 let mut result = ListResourcesResult::with_all_items(page.items);
                 result.next_cursor = page.next_cursor.map(Into::into);
+                result.meta = aggregate_list_meta(&failed_servers, &stale_servers);
                 Ok(result)
             }
         }
@@ -640,6 +652,8 @@ impl Gateway {
             None => {
                 let entries = self.entries().await?;
                 let mut templates: Vec<ResourceTemplate> = Vec::new();
+                let mut failed_servers: Vec<String> = Vec::new();
+                let mut stale_servers: Vec<String> = Vec::new();
                 for (server, snapshot) in &entries {
                     if snapshot
                         .capabilities
@@ -660,6 +674,11 @@ impl Gateway {
                             }
                         }
                         Err(_) => {
+                            if snapshot.resource_templates.is_empty() {
+                                failed_servers.push(server.slug.clone());
+                            } else {
+                                stale_servers.push(server.slug.clone());
+                            }
                             for mut template in snapshot.resource_templates.clone() {
                                 template.uri_template = naming::virtual_resource_template(
                                     &server.slug,
@@ -676,6 +695,7 @@ impl Gateway {
                 let page = self.page(templates, cursor, &key)?;
                 let mut result = ListResourceTemplatesResult::with_all_items(page.items);
                 result.next_cursor = page.next_cursor.map(Into::into);
+                result.meta = aggregate_list_meta(&failed_servers, &stale_servers);
                 Ok(result)
             }
         }
@@ -1317,6 +1337,15 @@ impl Gateway {
                 )),
             };
         }
+        // TypeScript forwards `slug.tool` names to the owning upstream without
+        // validating them locally, so a stale catalog or an upstream error
+        // surfaces from the upstream itself. Match that for dotted names.
+        if let Some((slug, raw)) = name.split_once('.') {
+            if let Ok(server) = self.enabled_server(slug).await {
+                let slug = server.slug.clone();
+                return Ok((server, raw.to_string(), Some(slug)));
+            }
+        }
         if let Some(slug) = naming::split_aggregate_tool_name(name) {
             let server = self.enabled_server(slug).await?;
             let live = self.upstreams.list_tools(&server).await?;
@@ -1701,10 +1730,9 @@ impl Gateway {
             return Ok(CallToolResponse::Complete(result));
         }
         if name != "exec" {
-            return Err(AppError::new(
-                CoreErrorCode::UnknownTool,
-                String::from("Use search or exec in compact mode."),
-            ));
+            return Ok(CallToolResponse::Complete(compact::unknown_tool_result(
+                &name,
+            )));
         }
         let arguments = request.arguments.clone().unwrap_or_default();
         let tool = arguments
@@ -1834,14 +1862,103 @@ impl CallToolResultRetry for CallToolResult {
     }
 }
 
+/// The two fixed compact tools, byte-identical to the TypeScript
+/// `src/data-plane/compact-protocol.ts` definitions (name, title, description,
+/// inputSchema and annotations). Kept as JSON so the contract has one source.
+const COMPACT_TOOLS_JSON: &str = r##"[
+  {
+    "name": "search",
+    "title": "ToolHome discovery: search",
+    "description": "ToolHome gateway discovery. This endpoint exposes only `search` and `exec`, not each upstream tool. Use action=servers to list ToolHome servers, action=find with an English task query (optionally server=<slug>) for ranked matches, and action=describe with a returned `tool` identifier for its complete inputSchema. Then call `exec` with { tool: <that exact identifier>, arguments: <per inputSchema> }. Discovery identifiers are not callable tool names. When a task names a provider, pass its slug as server to narrow results; if unsupported, action=servers shows what is available.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "servers",
+            "find",
+            "describe"
+          ],
+          "description": "servers: inspect this gateway; find: rank tools for a task; describe: full contract."
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "find: task description. English action/object keywords improve matching."
+        },
+        "server": {
+          "type": "string",
+          "description": "find: exact server slug returned by action=servers."
+        },
+        "tool": {
+          "type": "string",
+          "description": "describe: exact tool identifier returned by find."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Result count. servers: 1-50 (default 20); find: 1-10 summary (default 5) or 1-3 with detail=definition."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "servers: pagination cursor from a previous directory response."
+        },
+        "detail": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "definition"
+          ],
+          "description": "find: summary (default) or definition for up to 3 complete contracts."
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "exec",
+    "title": "ToolHome execution: exec",
+    "description": "ToolHome gateway execution. Run one upstream tool previously returned by `search` action=find/describe: pass its exact `tool` identifier and an `arguments` object matching that tool’s `inputSchema`. Calling an identifier as a tool name on this endpoint fails; `exec` is the only execution path here. This tool may read or write depending on the target; upstream annotations appear in discovery results.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tool": {
+          "type": "string",
+          "description": "Exact catalog identifier returned by search action=find or action=describe (for example \"github_search-5fcode\"). Use it here, never as a tool name on this endpoint."
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Arguments matching the inputSchema returned by search action=describe."
+        },
+        "definition": {
+          "type": "string",
+          "description": "Optional describe-returned definition fingerprint."
+        }
+      },
+      "required": [
+        "tool",
+        "arguments"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "openWorldHint": true
+    }
+  }
+]"##;
+
 fn compact_tools() -> Vec<Tool> {
-    let mut search = Tool::default();
-    search.name = "search".into();
-    search.description = Some("Discover tools: action=servers | find | describe".into());
-    let mut exec = Tool::default();
-    exec.name = "exec".into();
-    exec.description = Some("Execute one exact tool returned by search".into());
-    vec![search, exec]
+    serde_json::from_str::<Vec<Tool>>(COMPACT_TOOLS_JSON).expect("static compact tool definitions")
 }
 
 fn request_id_key_pub(id: &rmcp::model::NumberOrString) -> String {
@@ -2058,6 +2175,48 @@ pub const AGGREGATE_INSTRUCTIONS: &str = "ToolHome aggregates enabled servers. T
 /// Compact mode teaches the two-step flow instead of the full-mode naming.
 pub const COMPACT_INSTRUCTIONS: &str = "ToolHome aggregates enabled servers in compact mode. tools/list exposes only `search` and `exec`. Discover tools by calling `search` (action=servers | find | describe): action=servers lists usable servers, action=find takes an English task query and optional server=<slug>, and action=describe returns one tool\u{2019}s complete inputSchema. Then execute the returned identifier by calling `exec` with { tool: <identifier>, arguments: <per its inputSchema> }. Never call a discovery identifier as if it were a tool name on this endpoint. If a query names a provider, pass its slug as server; an unsupported provider or server returns recovery metadata instead of unrelated tools. Use an individual /mcp/{server_slug} endpoint only for exact upstream names and extension semantics.";
 
+/// Aggregate listings carry the TypeScript server's cache hints (`ttlMs: 0`,
+/// `cacheScope: private`); individual endpoints forward the upstream result.
+fn aggregate_extension_method_error() -> ErrorData {
+    ErrorData::new(
+        rmcp::model::ErrorCode::METHOD_NOT_FOUND,
+        "Aggregate extension methods must use toolhome/{server_slug}/{upstream_method}",
+        None,
+    )
+}
+
+/// Mirrors the TypeScript `#aggregateListMeta`: only non-empty lists appear.
+fn aggregate_list_meta(failed_servers: &[String], stale_servers: &[String]) -> Option<MetaObject> {
+    if failed_servers.is_empty() && stale_servers.is_empty() {
+        return None;
+    }
+    let mut meta = MetaObject::default();
+    if !failed_servers.is_empty() {
+        meta.0.insert(
+            "toolhome/failed-servers".into(),
+            Value::Array(failed_servers.iter().cloned().map(Value::String).collect()),
+        );
+    }
+    if !stale_servers.is_empty() {
+        meta.0.insert(
+            "toolhome/stale-servers".into(),
+            Value::Array(stale_servers.iter().cloned().map(Value::String).collect()),
+        );
+    }
+    Some(meta)
+}
+
+fn stamp_cache_hints(
+    slug: Option<&str>,
+    ttl_ms: &mut Option<u64>,
+    cache_scope: &mut Option<rmcp::model::CacheScope>,
+) {
+    if slug.is_none() {
+        *ttl_ms = Some(0);
+        *cache_scope = Some(rmcp::model::CacheScope::Private);
+    }
+}
+
 /// A `ServerHandler` bound to one endpoint.
 #[derive(Clone)]
 pub struct GatewayHandler {
@@ -2090,8 +2249,11 @@ pub fn mcp_service(
     config.allowed_hosts = allowed_hosts;
     config.allowed_origins = allowed_origins;
     config.json_response = true;
-    // Legacy 2025 clients negotiate an initialize session, exactly like the
-    // TypeScript LegacySessionHandler; 2026-07-28 requests stay stateless.
+    // Keep the legacy session handshake so a client that only knows
+    // `initialize` (2025-11-25) gets the same session behavior as the
+    // TypeScript LegacySessionHandler. The 2026-07-28 era has no initialize:
+    // modern clients call `server/discover`, which is routed statelessly from
+    // its MCP-Protocol-Version/Mcp-Method headers even in this mode.
     config.legacy_session_mode = true;
     rmcp::transport::streamable_http_server::tower::StreamableHttpService::new(
         move || Ok(GatewayHandler::new(gateway.clone(), slug.clone())),
@@ -2160,10 +2322,17 @@ impl rmcp::ServerHandler for GatewayHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         let cursor = request.and_then(|params| params.cursor.map(|cursor| cursor.to_string()));
-        self.gateway
+        let mut result = self
+            .gateway
             .list_tools(self.slug.as_deref(), cursor, &context)
             .await
-            .map_err(map_app_error)
+            .map_err(map_app_error)?;
+        stamp_cache_hints(
+            self.slug.as_deref(),
+            &mut result.ttl_ms,
+            &mut result.cache_scope,
+        );
+        Ok(result)
     }
 
     async fn call_tool(
@@ -2192,10 +2361,17 @@ impl rmcp::ServerHandler for GatewayHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
         let cursor = request.and_then(|params| params.cursor.map(|cursor| cursor.to_string()));
-        self.gateway
+        let mut result = self
+            .gateway
             .list_prompts(self.slug.as_deref(), cursor, &context)
             .await
-            .map_err(map_app_error)
+            .map_err(map_app_error)?;
+        stamp_cache_hints(
+            self.slug.as_deref(),
+            &mut result.ttl_ms,
+            &mut result.cache_scope,
+        );
+        Ok(result)
     }
 
     async fn get_prompt(
@@ -2215,10 +2391,17 @@ impl rmcp::ServerHandler for GatewayHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
         let cursor = request.and_then(|params| params.cursor.map(|cursor| cursor.to_string()));
-        self.gateway
+        let mut result = self
+            .gateway
             .list_resources(self.slug.as_deref(), cursor, &context)
             .await
-            .map_err(map_app_error)
+            .map_err(map_app_error)?;
+        stamp_cache_hints(
+            self.slug.as_deref(),
+            &mut result.ttl_ms,
+            &mut result.cache_scope,
+        );
+        Ok(result)
     }
 
     async fn list_resource_templates(
@@ -2227,10 +2410,17 @@ impl rmcp::ServerHandler for GatewayHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
         let cursor = request.and_then(|params| params.cursor.map(|cursor| cursor.to_string()));
-        self.gateway
+        let mut result = self
+            .gateway
             .list_resource_templates(self.slug.as_deref(), cursor, &context)
             .await
-            .map_err(map_app_error)
+            .map_err(map_app_error)?;
+        stamp_cache_hints(
+            self.slug.as_deref(),
+            &mut result.ttl_ms,
+            &mut result.cache_scope,
+        );
+        Ok(result)
     }
 
     async fn read_resource(
@@ -2249,6 +2439,9 @@ impl rmcp::ServerHandler for GatewayHandler {
         request: CompleteRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CompleteResult, ErrorData> {
+        if self.slug.is_none() {
+            return Err(aggregate_extension_method_error());
+        }
         self.gateway
             .complete_bridged(request, self.slug.as_deref(), &context)
             .await
@@ -2260,6 +2453,9 @@ impl rmcp::ServerHandler for GatewayHandler {
         request: SetLevelRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
+        if self.slug.is_none() {
+            return Err(aggregate_extension_method_error());
+        }
         self.gateway
             .set_level_bridged(request, self.slug.as_deref(), &context)
             .await
@@ -2411,4 +2607,35 @@ fn map_app_error(error: AppError) -> ErrorData {
         _ => ErrorCode::INTERNAL_ERROR,
     };
     ErrorData::new(code, error.message, error.detail)
+}
+
+#[cfg(test)]
+mod compact_contract_tests {
+    use super::compact_tools;
+
+    #[test]
+    fn compact_tools_carry_the_typescript_schema() {
+        let tools = compact_tools();
+        assert_eq!(tools.len(), 2);
+
+        let search = &tools[0];
+        assert_eq!(search.name, "search");
+        assert_eq!(search.title.as_deref(), Some("ToolHome discovery: search"));
+        let schema = serde_json::to_value(search.input_schema.as_ref()).unwrap();
+        assert_eq!(schema["required"], serde_json::json!(["action"]));
+        assert_eq!(
+            schema["properties"]["action"]["enum"],
+            serde_json::json!(["servers", "find", "describe"])
+        );
+        assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+
+        let exec = &tools[1];
+        assert_eq!(exec.name, "exec");
+        let schema = serde_json::to_value(exec.input_schema.as_ref()).unwrap();
+        assert_eq!(schema["required"], serde_json::json!(["tool", "arguments"]));
+        assert_eq!(
+            schema["properties"]["arguments"]["type"],
+            serde_json::json!("object")
+        );
+    }
 }

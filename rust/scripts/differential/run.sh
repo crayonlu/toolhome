@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Differential testing: run the TypeScript and Rust servers against copies of
 # the same production-shaped SQLite snapshot and diff every captured response.
+# Both the full and the compact exposure modes are compared, so the compact
+# search/exec contract (schemas included) is covered too.
 #
 # Usage: rust/scripts/differential/run.sh [--mcp-only] [--keep]
 set -euo pipefail
@@ -36,7 +38,7 @@ printf '<html><body>console fixture</body></html>' >"$WEB_DIR/index.html"
 printf 'console.log("fixture")\n' >"$WEB_DIR/assets/app.js"
 
 run_server() {
-  local impl="$1" datadir="$2" logfile="$3"
+  local impl="$1" datadir="$2" logfile="$3" mode="$4"
   local bin
   if [ "$impl" = "ts" ]; then
     bin=("$NODE" "$ROOT/dist/server/main.js")
@@ -51,6 +53,7 @@ run_server() {
   TOOLHOME_BOOTSTRAP_CONTROL_KEY="$CONTROL_KEY" \
   TOOLHOME_LOG_LEVEL=error \
   TOOLHOME_WEB_DIR="$WEB_DIR" \
+  TOOLHOME_MCP_TOOL_MODE="$mode" \
     "${bin[@]}" >"$logfile" 2>&1 &
   echo $!
 }
@@ -68,28 +71,13 @@ wait_ready() {
 }
 
 capture() {
-  local impl="$1"
-  "$NODE" "$HERE/driver.mjs" "http://127.0.0.1:$PORT" "$CONTROL_KEY" "$WORK/$impl.json"
+  local impl="$1" out="$2"
+  "$NODE" "$HERE/driver.mjs" "http://127.0.0.1:$PORT" "$CONTROL_KEY" "$out"
 }
 
-echo "== TypeScript run =="
-TS_DIR="$WORK/ts-data"; mkdir -p "$TS_DIR"; cp "$SNAPSHOT" "$TS_DIR/toolhome.sqlite"
-TS_PID=$(run_server ts "$TS_DIR" "$WORK/ts.log")
-wait_ready ts || { cat "$WORK/ts.log" >&2; exit 1; }
-capture ts
-kill "$TS_PID" 2>/dev/null || true
-wait "$TS_PID" 2>/dev/null || true
-
-echo "== Rust run =="
-RS_DIR="$WORK/rs-data"; mkdir -p "$RS_DIR"; cp "$SNAPSHOT" "$RS_DIR/toolhome.sqlite"
-RS_PID=$(run_server rs "$RS_DIR" "$WORK/rs.log")
-wait_ready rs || { cat "$WORK/rs.log" >&2; exit 1; }
-capture rs
-kill "$RS_PID" 2>/dev/null || true
-wait "$RS_PID" 2>/dev/null || true
-
-echo "== diffing =="
-if "$NODE" -e '
+compare() {
+  local ts_file="$1" rs_file="$2" label="$3"
+  if "$NODE" -e '
 const fs = require("fs");
 const ts = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const rs = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -122,9 +110,44 @@ for (const t of ts) {
   }
 }
 for (const r of rs) if (!ts.some((t) => t.name === r.name)) { console.log("EXTRA IN RUST:", r.name); diffs++; }
-console.log(`\n${diffs ? diffs + " DIFFERENCES" : "ALL " + ts.length + " REQUESTS MATCH"}`);
+console.log(`\n[${process.argv[3]}] ${diffs ? diffs + " DIFFERENCES" : "ALL " + ts.length + " REQUESTS MATCH"}`);
 process.exit(diffs ? 1 : 0);
-' "$WORK/ts.json" "$WORK/rs.json"; then
+' "$ts_file" "$rs_file" "$label"; then
+    return 0
+  fi
+  return 1
+}
+
+STATUS=0
+for MODE in full compact; do
+  if [ -f "$ROOT/dist/server/main.js" ]; then
+    echo "== $MODE: TypeScript run =="
+    TS_DIR="$WORK/ts-$MODE-data"; mkdir -p "$TS_DIR"; cp "$SNAPSHOT" "$TS_DIR/toolhome.sqlite"
+    TS_PID=$(run_server ts "$TS_DIR" "$WORK/ts-$MODE.log" "$MODE")
+    wait_ready ts || { cat "$WORK/ts-$MODE.log" >&2; exit 1; }
+    capture ts "$WORK/ts-$MODE.json"
+    kill "$TS_PID" 2>/dev/null || true
+    wait "$TS_PID" 2>/dev/null || true
+  else
+    # `main` is Rust-only; compare against the recording taken from the
+    # archived TypeScript server at rust/fixtures/differential/ts-baseline-*.
+    echo "== $MODE: TypeScript baseline =="
+    cp "$ROOT/rust/fixtures/differential/ts-baseline-$MODE.json" "$WORK/ts-$MODE.json"
+  fi
+
+  echo "== $MODE: Rust run =="
+  RS_DIR="$WORK/rs-$MODE-data"; mkdir -p "$RS_DIR"; cp "$SNAPSHOT" "$RS_DIR/toolhome.sqlite"
+  RS_PID=$(run_server rs "$RS_DIR" "$WORK/rs-$MODE.log" "$MODE")
+  wait_ready rs || { cat "$WORK/rs-$MODE.log" >&2; exit 1; }
+  capture rs "$WORK/rs-$MODE.json"
+  kill "$RS_PID" 2>/dev/null || true
+  wait "$RS_PID" 2>/dev/null || true
+
+  echo "== $MODE: diffing =="
+  compare "$WORK/ts-$MODE.json" "$WORK/rs-$MODE.json" "$MODE" || STATUS=1
+done
+
+if [ "$STATUS" = 0 ]; then
   echo "differential: PASS"
   exit 0
 else

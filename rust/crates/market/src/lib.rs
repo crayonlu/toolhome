@@ -572,4 +572,26 @@ mod tests {
             .unwrap();
         assert_eq!(github["kind"], "remote");
     }
+
+    #[test]
+    fn catalog_fingerprints_match_the_typescript_oracle() {
+        // The oracle is generated from the TypeScript catalog, the same input
+        // that produced the recipeRevision values stored in existing
+        // installations. A mismatch here makes every Market entry look
+        // modified, so this guards the collation as much as the catalog.
+        let oracle: Value =
+            serde_json::from_str(include_str!("../../../parity/market-fingerprints.json")).unwrap();
+        let catalog: Vec<Value> = serde_json::from_str(CATALOG_JSON).unwrap();
+        for entry in &catalog {
+            let id = entry["id"].as_str().unwrap();
+            let expected = oracle["fingerprints"][id]
+                .as_str()
+                .unwrap_or_else(|| panic!("oracle missing {id}"));
+            assert_eq!(
+                toolhome_core::stable_json::fingerprint(entry),
+                expected,
+                "fingerprint mismatch for {id}"
+            );
+        }
+    }
 }

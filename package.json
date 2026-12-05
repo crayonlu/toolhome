@@ -4,13 +4,20 @@
   "description": "Self-hosted home for remote-native and home-hosted MCP servers and CLIs.",
   "type": "module",
   "bin": {
-    "toolhome": "dist/server/cli/main.js",
-    "mcp-home": "dist/server/cli/main.js"
+    "toolhome": "bin/toolhome.js",
+    "mcp-home": "bin/toolhome.js"
   },
   "files": [
-    "dist",
+    "bin",
+    "vendor",
     "skills/toolhome"
   ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build:vendor": "node scripts/build-vendor.mjs"
+  },
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -18,53 +25,8 @@
     "proxy",
     "oauth",
     "cli",
-    "self-hosted"
+    "self-hosted",
+    "rust"
   ],
-  "license": "MIT",
-  "engines": {
-    "node": ">=24.0.0"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true,
-    "fsevents": false
-  },
-  "scripts": {
-    "build": "npm run build:server && npm run build:web",
-    "build:server": "tsc -p tsconfig.build.json",
-    "build:web": "npm --prefix web run build",
-    "dev:web": "npm --prefix web run dev",
-    "prepublishOnly": "npm run build:server",
-    "check": "tsc -p tsconfig.json --noEmit",
-    "dev": "tsx watch src/main.ts",
-    "start": "node dist/server/main.js",
-    "cli": "tsx src/cli/main.ts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run --config vitest.config.ts",
-    "test:unit": "vitest run --config vitest.config.ts tests/unit",
-    "test:integration": "vitest run --config vitest.config.ts tests/integration",
-    "test:real": "tsx scripts/real-environment.ts",
-    "test:all": "npm run format:check && npm run build && npm run test && npm run test:real",
-    "smoke:market": "tsx scripts/smoke-market.ts",
-    "bench": "tsx scripts/bench-gateway.ts"
-  },
-  "dependencies": {
-    "@hono/node-server": "2.1.5",
-    "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/core": "2.4.0",
-    "@modelcontextprotocol/hono": "2.0.2",
-    "@modelcontextprotocol/server": "2.4.0",
-    "commander": "15.0.0",
-    "hono": "4.13.14",
-    "jose": "6.2.13",
-    "zod": "4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "26.6.5",
-    "prettier": "3.9.10",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vite": "8.3.5",
-    "vitest": "5.0.5"
-  }
+  "license": "MIT"
 }

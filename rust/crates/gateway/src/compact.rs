@@ -157,14 +157,37 @@ pub fn json_result(value: Value) -> CallToolResult {
 }
 
 pub fn error_result(code: &str, message: &str, next: &str) -> CallToolResult {
-    json_result(serde_json::json!({
+    let mut result = json_result(serde_json::json!({
         "kind": "error",
         "code": code,
         "message": message,
         "source": "gateway",
         "callEffect": "not_started",
         "nextStep": { "action": next },
-    }))
+    }));
+    result.is_error = Some(true);
+    result
+}
+
+/// The TypeScript `unknown_tool` payload: it carries the discovery guidance and
+/// the offending identifier, and the call is a tool error rather than a
+/// protocol error.
+pub fn unknown_tool_result(tool: &str) -> CallToolResult {
+    let mut result = json_result(serde_json::json!({
+        "kind": "error",
+        "code": "unknown_tool",
+        "message": "Use search or exec in compact mode.",
+        "source": "gateway",
+        "callEffect": "not_started",
+        "nextStep": {
+            "action": "retry_search",
+            "arguments": { "action": "find", "query": "<task keywords>" },
+            "guidance": "Discover tools with search (action=find), then execute the returned identifier with exec."
+        },
+        "details": { "tool": tool }
+    }));
+    result.is_error = Some(true);
+    result
 }
 
 fn tokens(query: &str) -> Vec<String> {
