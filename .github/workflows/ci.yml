@@ -202,16 +202,25 @@ jobs:
       # The app image is built on the server instead of being shipped: it is
       # ~1.4 GB, and only dist/, web/dist/ and the manifest change per deploy, so
       # the npm/apk/uv layers stay cached there and a few MB cross the network.
+      # The appleboy scp action stalled for tens of minutes on this link, so
+      # stream the same files with tar over ssh instead: a single connection,
+      # no per-file handshake, and a hard failure if the pipe breaks.
       - name: Ship build context and gh image
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_KEY }}
-          source: 'gh-cli-image.tar.gz,bin/**,dist/**,web/dist/**,package.json,package-lock.json,Dockerfile'
-          target: '/opt/mcp-home/build/'
-          strip_components: 0
-          overwrite: true
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -eu
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          tar -czf - gh-cli-image.tar.gz bin dist web/dist package.json package-lock.json Dockerfile \
+            | ssh -i "$HOME/.ssh/deploy_key" \
+                -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+                -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+                "$DEPLOY_USER@$DEPLOY_HOST" \
+                'mkdir -p /opt/mcp-home/build && tar -xzf - -C /opt/mcp-home/build'
       - name: Deploy to Aliyun
         uses: appleboy/ssh-action@v1
         with:
