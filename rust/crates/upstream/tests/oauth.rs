@@ -9,7 +9,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::Json;
 use axum::routing::{get, post};
-use serde_json::{Value, json};
+use serde_json::json;
 use toolhome_core::models::{
     CreateCredentialInput, CreateServerInput, CredentialPayload, OAuthCredentialPayload,
     ProtocolMode, ServerKind, Transport,
