@@ -313,7 +313,7 @@ function collapse(value) {
       const runtime = value.runtime;
       value.runtime = {
         status: runtime.status,
-        ...(runtime.protocolVersion === undefined ? {} : { protocolVersion: runtime.protocolVersion }),
+        protocolVersion: runtime.protocolVersion ?? null,
       };
     }
     return value;
