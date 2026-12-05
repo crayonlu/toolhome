@@ -72,17 +72,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # The reference implementation lives on `archive-ts`; the differential
+      # boots it next to the Rust server on this runner for an exact comparison.
+      - uses: actions/checkout@v4
+        with:
+          ref: archive-ts
+          path: ts-archive
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Build the CLI and server
+      - name: Build the Rust CLI and server
         run: |
           cargo build --release --manifest-path rust/Cargo.toml -p toolhome-cli -p toolhome-server
       - name: CLI inventory parity
         run: node rust/scripts/parity/cli-parity.mjs
-      - name: Differential parity against the recorded TypeScript baseline
-        run: BUILD=0 SEED=0 rust/scripts/differential/run.sh
+      - name: Build the archived TypeScript server
+        working-directory: ts-archive
+        run: |
+          npm ci
+          npm run build:server
+      - name: Differential parity (live TypeScript vs Rust)
+        run: |
+          cp -r ts-archive/dist ./dist
+          cp -r ts-archive/node_modules ./node_modules
+          BUILD=0 SEED=1 rust/scripts/differential/run.sh
 
   docker:
     if: github.event_name != 'pull_request'
