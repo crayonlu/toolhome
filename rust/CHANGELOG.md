@@ -3,6 +3,50 @@
 All notable changes to the Rust rewrite are recorded here. The work lives on
 branch `rust-rewrite`; `main` was never moved.
 
+## [Unreleased] — 2026-12-05 (production cutover)
+
+### Changed — the production instance now runs the Rust server
+
+- Image `toolhome-rust:final3` (commit `2fae4030`) is tagged
+  `ghcr.io/crayonlu/toolhome:latest` and serves `tool.cyncyn.xyz`: `/healthz`
+  ok, console 200, `toolhome-server --version` 0.7.12, and every host-hosted
+  server ready except Notion.
+- Rollback stays available as the TypeScript image `ts-0.7.12` plus the volume
+  backup `/opt/mcp-home/pre-rust-cutover.tgz`; the Rust server migrates the
+  volume, so restore the backup before starting the TypeScript image.
+
+### Fixed — OAuth refresh on resource-bound authorization servers
+
+- A refresh now repeats the stored RFC 8707 `resource`. Notion and Cloudflare
+  bind the token to the protected resource and reject a refresh that omits it.
+  The fake authorization server in the tests now rejects a resource-less
+  refresh, so the regression is covered.
+
+### Known issue — Notion needs re-authorization
+
+- Notion answers the stored refresh token with `invalid_grant: OAuth grant
+revoked` under both the Rust and the TypeScript server, so this is credential
+  state rather than a code defect. `/readyz` stays `degraded` until the
+  credential is authorized again.
+
+## [Unreleased] — 2026-12-05 (cutover fixes)
+
+### Fixed — found by booting the Rust image on the real production volume
+
+- The image copies CI-built binaries and CI artifacts drop the executable bit,
+  so the container exited 126. The Dockerfile chmods all three binaries and the
+  deploy verifies them from inside the container.
+- A database written before the rename carries `mcp-home-master-key-check`; it
+  decrypts fine but was rejected as a wrong key, so the server refused to open
+  the volume. Both marker names are accepted, with tests for the legacy marker
+  and for a genuinely wrong key.
+- OAuth access tokens are refreshed on demand before an upstream request (and
+  the sweep now runs immediately at startup), so a token that expired while the
+  previous server ran no longer surfaces as `Auth required`.
+- Startup warms up every enabled host-hosted server concurrently and clears
+  stale state left for node-hosted ones, so `/readyz` and the console reflect
+  the whole set at boot instead of waiting for first use.
+
 ## [Unreleased] — 2026-12-05 (cutover)
 
 ### Added — the last CLI surfaces and the production image
@@ -213,13 +257,13 @@ here rather than being silently missing:
 
 17 servers × 40 tools, p50 in ms:
 
-| scenario | TypeScript | Rust | |
-| --- | ---: | ---: | --- |
-| full `tools/list` | 23.77 | 4.11 | ~5.8× faster |
-| full `tools/call` | 2.53 | 0.57 | ~4.4× faster |
-| compact `tools/list` | 0.52 | 0.18 | ~2.9× faster |
-| compact `exec` | 3.59 | 2.65 | ~1.35× faster |
-| compact `search find` | 2.75 | 2.80 | parity |
+| scenario              | TypeScript | Rust |               |
+| --------------------- | ---------: | ---: | ------------- |
+| full `tools/list`     |      23.77 | 4.11 | ~5.8× faster  |
+| full `tools/call`     |       2.53 | 0.57 | ~4.4× faster  |
+| compact `tools/list`  |       0.52 | 0.18 | ~2.9× faster  |
+| compact `exec`        |       3.59 | 2.65 | ~1.35× faster |
+| compact `search find` |       2.75 | 2.80 | parity        |
 
 The Rust benchmark sends raw JSON-RPC rather than using the SDK client's
 auto-pagination, so both sides measure one HTTP request and one response.

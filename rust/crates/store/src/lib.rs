@@ -147,8 +147,14 @@ impl SqliteStore {
                 "Stored data cannot be decrypted with TOOLHOME_MASTER_KEY",
             )
         })?;
-        if decrypted.get("kind").and_then(|kind| kind.as_str()) != Some("toolhome-master-key-check")
-        {
+        // A database written before the rename carries the legacy marker name;
+        // it proves the same thing, so accepting it keeps the same volume
+        // bootable across the cutover.
+        let kind = decrypted.get("kind").and_then(|kind| kind.as_str());
+        if !matches!(
+            kind,
+            Some("toolhome-master-key-check") | Some("mcp-home-master-key-check")
+        ) {
             return Err(AppError::new(
                 ErrorCode::Internal,
                 "Stored data cannot be decrypted with TOOLHOME_MASTER_KEY",
@@ -444,5 +450,52 @@ impl SqliteStore {
         .await
         .map_err(|error| AppError::internal(error.to_string()))?;
         Ok(action)
+    }
+}
+
+#[cfg(test)]
+mod key_check_tests {
+    use super::*;
+    use toolhome_crypto::SecretBox;
+
+    const KEY: &str = "store-key-check-master-key-000000000000000000001";
+
+    /// A database written before the rename carries the legacy marker name; it
+    /// proves the same thing and must stay bootable after the cutover.
+    #[tokio::test]
+    async fn accepts_the_legacy_master_key_marker() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("toolhome.sqlite");
+        let store = SqliteStore::open(&path, SecretBox::new(KEY)).await.unwrap();
+        let legacy = SecretBox::new(KEY).encrypt(&serde_json::json!({
+            "kind": "mcp-home-master-key-check",
+            "version": 1
+        }));
+        sqlx::query(
+            "UPDATE metadata SET metadata_value = ? WHERE metadata_key = 'master-key-check'",
+        )
+        .bind(legacy)
+        .execute(store.pool_for_tests())
+        .await
+        .unwrap();
+        store.close().await;
+
+        let reopened = SqliteStore::open(&path, SecretBox::new(KEY)).await.unwrap();
+        reopened.close().await;
+    }
+
+    #[tokio::test]
+    async fn refuses_a_marker_written_with_another_key() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("toolhome.sqlite");
+        let store = SqliteStore::open(&path, SecretBox::new(KEY)).await.unwrap();
+        store.close().await;
+        let error = SqliteStore::open(
+            &path,
+            SecretBox::new("store-key-check-another-key-00000000000000000001"),
+        )
+        .await
+        .unwrap_err();
+        assert!(error.message.contains("cannot be decrypted"));
     }
 }

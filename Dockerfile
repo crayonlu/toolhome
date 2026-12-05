@@ -16,7 +16,10 @@ RUN sed -i "s#dl-cdn.alpinelinux.org/alpine#${APK_MIRROR}#g" /etc/apk/repositori
     rm -rf /root/.local
 
 # The Rust server, CLI and node agent are static musl binaries built in CI.
+# Actions artifacts do not preserve file modes, so the executable bit is set
+# here rather than trusted from the upload.
 COPY bin/toolhome-server bin/toolhome bin/toolhome-node /usr/local/bin/
+RUN chmod 0755 /usr/local/bin/toolhome-server /usr/local/bin/toolhome /usr/local/bin/toolhome-node
 
 ENV NODE_ENV=production
 ENV TOOLHOME_HOST=0.0.0.0

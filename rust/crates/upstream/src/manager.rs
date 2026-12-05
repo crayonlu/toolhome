@@ -883,11 +883,28 @@ impl UpstreamManager {
         profile: &str,
     ) -> Result<ConnectionSlot, AppError> {
         let credential = match &server.credential_id {
-            Some(id) => self
-                .store
-                .get_credential_payload(id)
-                .await?
-                .map(|stored| stored.payload),
+            Some(id) => {
+                let stored = self.store.get_credential_payload(id).await?;
+                match stored {
+                    Some(stored) => match stored.payload {
+                        toolhome_core::models::CredentialPayload::OAuth(ref oauth) => {
+                            let refreshed =
+                                crate::oauth::refresh_if_expired(&self.store, id, oauth)
+                                    .await
+                                    .unwrap_or_else(|error| {
+                                        tracing::warn!(
+                                            "OAuth refresh failed for {id}: {}",
+                                            error.message
+                                        );
+                                        oauth.clone()
+                                    });
+                            Some(toolhome_core::models::CredentialPayload::OAuth(refreshed))
+                        }
+                        other => Some(other),
+                    },
+                    None => None,
+                }
+            }
             None => None,
         };
         let resolved = resolve_credential(credential.as_ref());
@@ -911,7 +928,7 @@ impl UpstreamManager {
                 // arrive on the session stream.
                 config.allow_stateless = matches!(protocol_mode, ProtocolMode::Modern);
                 if let Some(authorization) = resolved.headers.get("authorization") {
-                    config.auth_header = Some(authorization.clone());
+                    config.auth_header = Some(bearer_token(authorization));
                 }
                 for (name, value) in &resolved.headers {
                     if name.eq_ignore_ascii_case("authorization") {
@@ -1201,5 +1218,33 @@ impl From<rmcp::service::ServiceError> for UpstreamError {
         } else {
             Self::Protocol(text)
         }
+    }
+}
+
+/// rmcp adds `Bearer ` itself, so the configured header value is reduced to the
+/// token. A prefixed value would otherwise become "Bearer Bearer <token>".
+fn bearer_token(value: &str) -> String {
+    let trimmed = value.trim();
+    trimmed
+        .strip_prefix("Bearer ")
+        .or_else(|| trimmed.strip_prefix("bearer "))
+        .unwrap_or(trimmed)
+        .to_string()
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::bearer_token;
+
+    #[test]
+    fn a_prefixed_authorization_value_is_reduced_to_its_token() {
+        assert_eq!(bearer_token("Bearer abc"), "abc");
+        assert_eq!(bearer_token("bearer abc"), "abc");
+        assert_eq!(bearer_token("  Bearer abc  "), "abc");
+    }
+
+    #[test]
+    fn a_bare_token_passes_through() {
+        assert_eq!(bearer_token("abc"), "abc");
     }
 }

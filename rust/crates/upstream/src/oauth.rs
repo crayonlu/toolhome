@@ -426,6 +426,12 @@ impl<'a> UpstreamOAuth<'a> {
         if let Some(scope) = &payload.granted_scope {
             form.push(("scope".to_string(), scope.clone()));
         }
+        // RFC 8707: a resource-bound authorization server (Notion, Cloudflare)
+        // rejects a refresh that does not repeat the protected resource, even
+        // when the original authorization carried it.
+        if let Some(resource) = &payload.resource_url {
+            form.push(("resource".to_string(), resource.clone()));
+        }
         let token = self
             .token_request(credential_id, &endpoint, form, payload)
             .await?;
@@ -869,4 +875,103 @@ fn form_encode(value: &str) -> String {
         .append_pair("value", value)
         .finish();
     encoded.trim_start_matches("value=").to_string()
+}
+
+/// Refreshes an expired OAuth access token before its payload is projected onto
+/// an upstream request. Returns the payload unchanged when the token is still
+/// valid, when no refresh token exists, or when the refresh fails — the
+/// connection then surfaces the provider's own 401 instead of a made-up error.
+pub async fn refresh_if_expired(
+    store: &SqliteStore,
+    credential_id: &str,
+    payload: &OAuthCredentialPayload,
+) -> Result<OAuthCredentialPayload, AppError> {
+    if payload.refresh_token.is_none() {
+        return Ok(payload.clone());
+    }
+    let expiring = payload
+        .expires_at
+        .is_some_and(|expires| expires <= now() + chrono::Duration::seconds(60));
+    if !expiring && payload.access_token.is_some() {
+        return Ok(payload.clone());
+    }
+    let Some(endpoint) = payload
+        .discovery_state
+        .as_ref()
+        .and_then(|state| state["authorizationServerMetadata"]["token_endpoint"].as_str())
+        .map(ToOwned::to_owned)
+    else {
+        return Ok(payload.clone());
+    };
+    let http = reqwest::Client::new();
+    let mut form = vec![
+        ("grant_type".to_string(), "refresh_token".to_string()),
+        (
+            "refresh_token".to_string(),
+            payload.refresh_token.clone().unwrap_or_default(),
+        ),
+        (
+            "client_id".to_string(),
+            client_id(payload).unwrap_or_default(),
+        ),
+    ];
+    if let Some(scope) = &payload.granted_scope {
+        form.push(("scope".to_string(), scope.clone()));
+    }
+    // RFC 8707: an authorization server that binds tokens to a resource
+    // requires the same indicator on refresh.
+    if let Some(resource) = payload.resource_url.clone().or_else(|| {
+        payload.discovery_state.as_ref().and_then(|state| {
+            state["resourceMetadata"]["resource"]
+                .as_str()
+                .map(ToOwned::to_owned)
+        })
+    }) {
+        form.push(("resource".to_string(), resource));
+    }
+    let mut request = http
+        .post(&endpoint)
+        .timeout(std::time::Duration::from_secs(15))
+        .form(&form);
+    if let Some(secret) = &payload.client_secret {
+        let credentials = format!(
+            "{}:{}",
+            form_encode(&client_id(payload).unwrap_or_default()),
+            form_encode(secret)
+        );
+        let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
+        request = request.header("authorization", format!("Basic {encoded}"));
+    }
+    let token = match request.send().await {
+        Ok(response) if response.status().is_success() => match response.json::<Value>().await {
+            Ok(token) => token,
+            Err(error) => {
+                tracing::warn!("OAuth refresh returned unreadable JSON: {error}");
+                return Ok(payload.clone());
+            }
+        },
+        Ok(response) => {
+            tracing::warn!(
+                "OAuth refresh for {credential_id} returned {}",
+                response.status()
+            );
+            return Ok(payload.clone());
+        }
+        Err(error) => {
+            tracing::warn!("OAuth refresh for {credential_id} failed: {error}");
+            return Ok(payload.clone());
+        }
+    };
+    let mut refreshed = payload.clone();
+    apply_token(&mut refreshed, token);
+    store
+        .update_credential(
+            credential_id,
+            UpdateCredentialInput {
+                name: None,
+                payload: Some(CredentialPayload::OAuth(refreshed.clone())),
+            },
+        )
+        .await?;
+    Ok(refreshed)
 }

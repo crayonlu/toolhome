@@ -136,7 +136,3 @@ pub fn render_text(result: &Value) -> String {
 pub fn tool_names(tools: &[Tool]) -> Vec<String> {
     tools.iter().map(|tool| tool.name.to_string()).collect()
 }
-
-pub fn empty_args() -> Value {
-    json!({})
-}
