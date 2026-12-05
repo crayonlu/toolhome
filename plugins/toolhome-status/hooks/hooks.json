@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$GROK_PLUGIN_ROOT/scripts/toolhome-status.mjs\" --json",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

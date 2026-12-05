@@ -174,6 +174,33 @@ ToolHome 的数据面也实现 OAuth 2.1：Harness 可通过 RFC 9728 元数据�
 
 Market 的版本固定在目录中。`toolhome market updates` 的 `updateAvailable` 表示已安装版本或配方与目录的差异，并在支持查询时单独提供上游版本和 `upstreamVersionDiffers`。上游版本不同不会自动修改目录或安装。`toolhome market registry <query>`（以及 `GET /api/v1/market/registry`）可以只读预览官方 MCP Registry：registry 自己的名称、描述、版本和传输原样保留，缺失或矛盾的字段以明确的不确定性说明呈现而不是猜测，且不会安装或写入任何内容。GitHub Actions 的 `Market upstream versions` 工作流每天检查目录中固定版本的 npm 和 PyPI 条目并保存报告；远程服务及其他安装方式标为不支持，查询失败会明确显示。
 
+### Grok Build：`toolhome-status` 插件
+
+Grok 里只显示聚合后的两个端点（`toolhome`、`toolhome-local`），背后上游服务器的健康状态看不到。[`plugins/toolhome-status`](plugins/toolhome-status) 提供：
+
+- 一行状态栏，例如 `ToolHome │ upstream 17/18 │ local 6/7 │ cloudflare:unreachable`，每 120 秒刷新；
+- 一个 `SessionStart` 钩子：仅当有服务不是 `ready` 时输出 `systemMessage`。
+
+安装并启用（状态栏只能由你自己的配置设置）：
+
+```bash
+cp -R plugins/toolhome-status ~/.grok/plugins/
+grok plugin validate ~/.grok/plugins/toolhome-status
+```
+
+```toml
+# ~/.grok/config.toml
+[plugins]
+enabled = ["toolhome-status"]
+
+[ui.status_line]
+type = "command"
+command = "~/.grok/plugins/toolhome-status/scripts/toolhome-status.mjs"
+refresh_interval = 120
+```
+
+脚本通过 `toolhome` CLI 读取控制面（`server list` 看宿主侧，`node status` 看本机节点），结果缓存 20 秒，需要 Node.js 和已保存的 CLI 登录。修改配置后重启 Grok；状态栏只在启动时读取。
+
 ## 工具暴露模式
 
 聚合入口 `POST /mcp` 支持两种工具暴露模式。`full` 为默认，直接列出每个启用 Server 的工具；`compact` 需显式启用，只暴露两个工具：

@@ -174,6 +174,33 @@ Downstream Dynamic Client Registration returns a stateless Client ID signed with
 
 Market versions are pinned in the catalog. `toolhome market updates` reports installed-versus-catalog changes in `updateAvailable`, and separately reports registry versions and `upstreamVersionDiffers` when the upstream supports them. A difference does not automatically change the catalog pin or install anything. `toolhome market registry <query>` (and `GET /api/v1/market/registry`) previews the official MCP Registry read-only: the registry's own name, description, version and transport are preserved verbatim, absent or contradictory fields are reported as explicit uncertainties instead of guessed values, and nothing is installed or written. The `Market upstream versions` GitHub Actions workflow checks pinned npm and PyPI catalog entries daily and stores a report; remote services and other installer types are marked unsupported. Registry errors remain visible as errors.
 
+### Grok Build: `toolhome-status` plugin
+
+Grok lists only the two aggregate endpoints (`toolhome`, `toolhome-local`), so the health of the servers behind them is not visible. The plugin in [`plugins/toolhome-status`](plugins/toolhome-status) adds:
+
+- a status-line row such as `ToolHome │ upstream 17/18 │ local 6/7 │ cloudflare:unreachable`, refreshed every 120 seconds;
+- a `SessionStart` hook that adds a `systemMessage` only when something is not `ready`.
+
+Install it and enable the row — the status line can only be set in your own config:
+
+```bash
+cp -R plugins/toolhome-status ~/.grok/plugins/
+grok plugin validate ~/.grok/plugins/toolhome-status
+```
+
+```toml
+# ~/.grok/config.toml
+[plugins]
+enabled = ["toolhome-status"]
+
+[ui.status_line]
+type = "command"
+command = "~/.grok/plugins/toolhome-status/scripts/toolhome-status.mjs"
+refresh_interval = 120
+```
+
+The script reads the control API through the `toolhome` CLI (`server list` for the host plane, `node status` for this machine), caches results for 20 seconds, and needs Node.js plus a saved CLI login. Restart Grok after editing the config; the status line is read at startup.
+
 ## Tool Exposure Modes
 
 The aggregate `POST /mcp` endpoint supports two exposure modes. `full` is the default and lists every enabled server's tools directly. `compact` is opt-in and exposes exactly two tools:
