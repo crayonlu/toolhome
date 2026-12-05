@@ -28,5 +28,13 @@
     "self-hosted",
     "rust"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crayonlu/toolhome.git"
+  },
+  "homepage": "https://github.com/crayonlu/toolhome#readme",
+  "bugs": {
+    "url": "https://github.com/crayonlu/toolhome/issues"
+  }
 }
