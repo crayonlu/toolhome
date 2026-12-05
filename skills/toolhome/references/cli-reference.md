@@ -188,25 +188,31 @@ changed → update transport/env/credential) instead of reported as conflicts.
 toolhome mcp launch <slug>                    # run one node-placed server (stdio)
 toolhome mcp stdio                            # front every node-placed server (stdio)
 toolhome mcp stdio --node <id>                # pick a node label (default: config, else hostname)
-toolhome node report                          # publish this machine's view of its servers
-toolhome node status [--check]                # local health of the servers placed here
 toolhome mcp stdio --tool-mode <mode>         # full (default) or compact
+toolhome node status [--check]                # local health of the servers placed here
+toolhome node report                          # publish this machine's view to the host
 ```
 
-**Node status is reported, not measured.** The host never connects to a server placed on a
-client machine, so `GET /api/v1/servers` cannot know its state; a node server's state comes from
-the machine itself. `toolhome mcp stdio` posts a report at startup and every 60 seconds, and
-`toolhome node report` does it once (useful from cron). The report carries what only that machine
-can answer: the last connection state, whether the launch command exists there, and how many
-tools the server exposes. It goes to `POST /api/v1/nodes/{nodeId}/report`, which accepts only
-servers actually placed on that label. A report older than five minutes is shown with its age
-(`stale: true`) rather than as current, and a server that has never reported shows no state at
-all instead of a misleading "unknown".
+**The host never connects to a node-placed server**, so `GET /api/v1/servers` cannot know its
+state; a node server's health and capabilities are measured on the client machine itself.
 
-`toolhome mcp launch <slug>` spawns one node-placed server with its stored credential and
-hands this process's stdio to it, preserving original tool names. `toolhome mcp stdio` fronts
-every server placed on the machine in one stdio connection using `{slug}_{encodedToolName}`
-names; children spawn lazily.
+`toolhome mcp stdio` **syncs the control plane at startup**: it reads the host's server list and
+adds any node server placed on this label that the local mirror is missing, discovering its
+capabilities by launching it locally (the host cannot run a client's command). A server added on
+the host therefore appears here without an external agent. It then probes node health in the
+background (TTL'd, bounded concurrency) and records the result. Children still spawn lazily for
+actual calls; the mirror is only the catalog.
+
+`toolhome node status` prints each server's state from the recorded runtime state;
+`toolhome node status --check` re-connects to every enabled server now and refreshes both its
+capability snapshot and its runtime state. Probes initialize with the legacy `2025-11-25`
+handshake, since strict servers (e.g. Azure MCP) reject the newest protocol version. `toolhome
+node report` publishes this machine's view once to `POST /api/v1/nodes/{nodeId}/report` (useful
+from cron).
+
+`toolhome mcp launch <slug>` spawns one node-placed server with its stored credential and hands
+this process's stdio to it, preserving original tool names. `toolhome mcp stdio` fronts every
+server placed on the machine in one stdio connection using `{slug}_{encodedToolName}` names.
 
 `--tool-mode compact` exposes only the `search`/`exec` discovery pair instead of the full tool
 list. The mode is independent per entry, so the host aggregate's `TOOLHOME_MCP_TOOL_MODE` and

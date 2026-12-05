@@ -16,6 +16,13 @@ and make sure the model knows ToolHome exists and how to use it.
 Data comes from the `toolhome` CLI you already use (`server list` for the host
 plane, `node status` for this machine). Results are cached for 20 seconds.
 
+Node-server health is **measured locally**: `toolhome mcp stdio` probes the
+servers placed on this machine in the background at startup, and
+`toolhome node status --check` re-probes on demand, both recording real
+reachability. So `local x/y` reflects what actually answers — a server that needs
+a local dependency (for example the drawio editor) correctly shows `unreachable`
+rather than a stale value.
+
 ## Enable
 
 1. Keep the plugin at `~/.grok/plugins/toolhome-status/` (trusted automatically)

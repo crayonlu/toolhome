@@ -229,7 +229,7 @@ TOOLHOME_MCP_TOOL_MODE=compact
 toolhome mcp stdio --tool-mode compact
 ```
 
-`search` reads only locally stored definitions — no upstream request and no child process; `exec` connects only to the selected server. Node tools still run only on their owning machine, and the local compact catalog covers only that node. At startup the local entry mirrors the control plane's tool visibility; if a server's projection cannot be read it stays hidden (fail closed) until the next start or refresh.
+`search` reads only locally stored definitions — no upstream request and no child process; `exec` connects only to the selected server. Node tools still run only on their owning machine, and the local compact catalog covers only that node. At startup the local entry syncs this machine's node servers from the control plane into the local mirror: a server placed on the host but not yet on this machine is discovered locally (the host cannot launch it) and appears without any external agent; a server whose capabilities cannot be read stays hidden (fail closed) until the next start or refresh.
 
 Roll back with `TOOLHOME_MCP_TOOL_MODE=full` (or unset) and/or by dropping `--tool-mode`, then reconnect. No migration is needed: full clears compact-mirrored visibility rows and exposes every enabled tool again.
 
@@ -271,6 +271,8 @@ Some capabilities only exist on the machine running the agent: a local Chrome, a
 ```
 
 The machine's node label comes from `nodeId` in the local config (`~/.config/toolhome/config.json`), the `--node <id>` flag, or the hostname. `toolhome mcp launch <slug>` remains the per-server form when a client needs original names.
+
+**Local health.** `toolhome mcp stdio` syncs this machine's node servers into the local mirror at startup and probes them in the background; `toolhome node status [--check]` shows each server's state, and `--check` re-connects now to refresh it. Probes initialize with the legacy `2025-11-25` version, since strict servers (e.g. Azure MCP) reject the newest handshake.
 
 How it works: the launcher reads the server's transport and its credential values from `GET /api/v1/servers/{id}/runtime` (admin control key, audited, values never logged), merges them into the environment, then spawns the real process with this process's stdio so the client talks to the child directly. `TOOLHOME_*` variables are withheld from the child, so a server cannot read the control key that launched it.
 
