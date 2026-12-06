@@ -56,8 +56,10 @@ function collect() {
   let error = null;
   let servers = [];
   let nodes = [];
+  let hostKnown = false;
   try {
     servers = JSON.parse(toolhome(['server', 'list', '--output', 'json']));
+    hostKnown = true;
   } catch (failure) {
     error = failure?.code === 'ENOENT' ? 'missing' : 'unreachable';
   }
@@ -68,7 +70,16 @@ function collect() {
   }
 
   const host = servers.filter((server) => server.enabled && server.kind !== 'node');
-  const node = nodes.filter((server) => server.status !== 'disabled');
+  // The node mirror is a local cache and keeps a server after it is disabled on
+  // the host. Trust the host's enabled set so a server turned off in the web
+  // drops out of the row immediately instead of lingering as `slug:unreachable`.
+  const enabledSlugs = hostKnown
+    ? new Set(servers.filter((server) => server.enabled).map((server) => server.slug))
+    : null;
+  const node = nodes.filter(
+    (server) =>
+      server.status !== 'disabled' && (enabledSlugs === null || enabledSlugs.has(server.slug)),
+  );
   const data = {
     error,
     host: {

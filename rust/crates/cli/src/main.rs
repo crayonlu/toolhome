@@ -974,10 +974,18 @@ async fn sync_node_mirror(cli: &Cli, http: &Client, label: &str) -> Result<()> {
     )
     .await?;
     for server in servers.into_iter().filter(|server| {
-        server.enabled
-            && server.kind == ServerKind::Node
-            && server.node_id.as_deref() == Some(label)
+        server.kind == ServerKind::Node && server.node_id.as_deref() == Some(label)
     }) {
+        if !server.enabled {
+            // Disabled on the host: drop any stale local copy so the mirror and
+            // status line stop advertising a server the user turned off.
+            if let Some(existing) = store.get_server_by_slug(&server.slug).await? {
+                if let Err(error) = store.delete_server(&existing.id).await {
+                    eprintln!("mirror prune skipped {}: {error}", server.slug);
+                }
+            }
+            continue;
+        }
         if store.get_server_by_slug(&server.slug).await?.is_some() {
             continue;
         }

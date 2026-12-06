@@ -23,6 +23,12 @@ reachability. So `local x/y` reflects what actually answers — a server that ne
 a local dependency (for example the drawio editor) correctly shows `unreachable`
 rather than a stale value.
 
+The local mirror is a cache, so disabling a node server in the web does not
+remove its cached copy by itself. The row trusts the host's `server list` enabled
+set and hides any cached server the host has turned off, and `toolhome mcp stdio`
+prunes such rows from the mirror on startup. Turn a server off in the web and it
+leaves the row on the next refresh.
+
 ## Enable
 
 1. Keep the plugin at `~/.grok/plugins/toolhome-status/` (trusted automatically)
