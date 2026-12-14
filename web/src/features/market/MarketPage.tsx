@@ -114,8 +114,10 @@ export function MarketPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium text-ink">{entry.name}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                      {entry.name}
+                    </span>
                     {(entry.plane ?? 'mcp') === 'cli' ? (
                       <Badge tone="accent">{entry.platform ?? 'CLI'}</Badge>
                     ) : entry.kind === 'remote' ? (

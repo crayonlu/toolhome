@@ -31,7 +31,7 @@ export function SelectField({
         }}
       >
         <Select.Trigger className="flex h-9 w-full select-none items-center justify-between bg-surface-2 px-3 text-sm text-ink data-[popup-open]:ring-2 data-[popup-open]:ring-accent/50">
-          <Select.Value>
+          <Select.Value className="min-w-0 flex-1 truncate text-left">
             {options.find((option) => option.value === value)?.label ??
               (value === '' ? ' ' : String(value))}
           </Select.Value>

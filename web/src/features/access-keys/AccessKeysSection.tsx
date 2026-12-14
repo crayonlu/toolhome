@@ -58,7 +58,7 @@ export function AccessKeysSection() {
               <Link2 className="size-4 shrink-0 text-ink-3" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium text-ink">{key.name}</span>
-                <span className="font-mono text-xs text-ink-3">{key.prefix}</span>
+                <span className="truncate font-mono text-xs text-ink-3">{key.prefix}</span>
               </div>
               <span className="text-xs text-ink-3">
                 {new Date(key.createdAt).toLocaleDateString()}

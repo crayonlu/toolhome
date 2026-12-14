@@ -23,11 +23,13 @@ function StatCard({
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 bg-surface px-4 py-3.5 transition-colors hover:bg-surface-2"
+      className="group flex min-w-0 items-center gap-3 bg-surface px-4 py-3.5 transition-colors hover:bg-surface-2"
     >
       <Icon className="size-4 shrink-0 text-ink-3" />
       <div className="min-w-0 flex-1">
-        <div className="text-xl font-semibold tracking-[-0.01em] tabular-nums">{value}</div>
+        <div className="break-words text-xl font-semibold tracking-[-0.01em] tabular-nums">
+          {value}
+        </div>
         <div className="truncate text-[13px] text-ink-3">{label}</div>
       </div>
       <span className={`size-2 ${toneDot}`} />
@@ -56,7 +58,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {plane === 'mcp' ? (
           <>
             <StatCard

@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useCallSeries, useCallStats, useCalls, useServers } from '../../app/queries';
+import { formatMs } from '../../app/format';
 import { useI18n } from '../../i18n';
 import { usePlane } from '../../app/plane';
 import { Badge, EmptyState } from '../../components/ui/Badge';
@@ -38,10 +39,12 @@ const statusTone: Record<ToolCallStatus, 'success' | 'danger' | 'warning' | 'neu
 
 function summaryCard(label: string, value: string, sub?: string) {
   return (
-    <div className="bg-surface px-4 py-3">
-      <div className="text-xs text-ink-3">{label}</div>
-      <div className="font-mono text-lg text-ink">{value}</div>
-      {sub !== undefined && <div className="text-xs text-ink-2">{sub}</div>}
+    <div className="min-w-0 bg-surface px-4 py-3">
+      <div className="truncate text-xs text-ink-3">{label}</div>
+      <div className="break-words font-mono text-lg leading-tight text-ink tabular-nums">
+        {value}
+      </div>
+      {sub !== undefined && <div className="truncate text-xs text-ink-2 tabular-nums">{sub}</div>}
     </div>
   );
 }
@@ -119,9 +122,9 @@ function CallsPanel() {
           s === undefined ? '—' : `${s.successRate}%`,
           `${s?.success ?? 0} / ${s?.error ?? 0}`,
         )}
-        {summaryCard(t('calls.avgDuration'), s === undefined ? '—' : `${s.avgDurationMs}ms`)}
-        {summaryCard(t('calls.p50'), s === undefined ? '—' : `${s.p50Ms}ms`)}
-        {summaryCard(t('calls.p95'), s === undefined ? '—' : `${s.p95Ms}ms`)}
+        {summaryCard(t('calls.avgDuration'), s === undefined ? '—' : formatMs(s.avgDurationMs))}
+        {summaryCard(t('calls.p50'), s === undefined ? '—' : formatMs(s.p50Ms))}
+        {summaryCard(t('calls.p95'), s === undefined ? '—' : formatMs(s.p95Ms))}
       </div>
 
       <div className="bg-surface px-4 py-3">
@@ -203,9 +206,11 @@ function CallsPanel() {
           ) : (
             <div className="flex flex-col divide-y divide-ink-3/10">
               {s!.topTools.map((item) => (
-                <div key={item.tool} className="flex items-center justify-between py-1.5">
-                  <span className="truncate font-mono text-xs text-ink">{item.tool}</span>
-                  <span className="font-mono text-xs text-ink-2">{item.count}</span>
+                <div key={item.tool} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink">
+                    {item.tool}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs text-ink-2">{item.count}</span>
                 </div>
               ))}
             </div>
@@ -218,12 +223,12 @@ function CallsPanel() {
           ) : (
             <div className="flex flex-col divide-y divide-ink-3/10">
               {s!.topFailing.map((item, index) => (
-                <div key={index} className="flex items-center justify-between py-1.5">
-                  <span className="truncate font-mono text-xs text-ink">
+                <div key={index} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink">
                     {item.tool}
                     <span className="ml-2 text-ink-3">{item.errorType ?? 'error'}</span>
                   </span>
-                  <span className="font-mono text-xs text-ink-2">{item.count}</span>
+                  <span className="shrink-0 font-mono text-xs text-ink-2">{item.count}</span>
                 </div>
               ))}
             </div>

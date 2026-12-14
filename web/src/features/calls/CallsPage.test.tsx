@@ -53,7 +53,7 @@ const calls = [
   call({ id: 'c3', endpointType: 'cli', serverId: null, exposed: 'gh-cli', upstream: 'auth status' }),
 ]
 
-function stubFetch(): void {
+function stubFetch(overrides: { avgDurationMs?: number } = {}): void {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     let body: unknown = []
@@ -63,7 +63,7 @@ function stubFetch(): void {
         success: 3,
         error: 0,
         successRate: 100,
-        avgDurationMs: 2000,
+        avgDurationMs: overrides.avgDurationMs ?? 2000,
         p50Ms: 2000,
         p95Ms: 2500,
         topTools: [{ tool: 'execute_code', count: 1 }],
@@ -139,5 +139,13 @@ describe('call ledger identity', () => {
     for (const row of rows) {
       expect(row.textContent?.trim()).not.toBe('exec')
     }
+  })
+
+  it('rounds a float average duration to whole milliseconds', async () => {
+    stubFetch({ avgDurationMs: 4083.966346153846 })
+    renderPage()
+
+    await screen.findByText('4084ms')
+    expect(screen.queryByText('4083.966346153846ms')).toBeNull()
   })
 })

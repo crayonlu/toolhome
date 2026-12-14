@@ -21,12 +21,12 @@ export function TabsView({
 }) {
   return (
     <Tabs.Root value={value} onValueChange={(next) => next && onChange(next)}>
-      <Tabs.List className={`flex gap-6 ${className}`}>
+      <Tabs.List className={`flex gap-6 overflow-x-auto ${className}`}>
         {tabs.map((tab) => (
           <Tabs.Tab
             key={tab.value}
             value={tab.value}
-            className="relative h-10 text-sm text-ink-3 transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent after:content-[''] hover:text-ink-2 data-[selected]:text-ink data-[selected]:after:bg-accent"
+            className="relative h-10 shrink-0 whitespace-nowrap text-sm text-ink-3 transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent after:content-[''] hover:text-ink-2 data-[selected]:text-ink data-[selected]:after:bg-accent"
           >
             {tab.label}
           </Tabs.Tab>

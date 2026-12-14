@@ -304,8 +304,8 @@ export function SettingsPage() {
               </span>
             )}
             {[...importReport.servers, ...importReport.clis].map((item) => (
-              <div key={item.slug} className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-ink">{item.slug}</span>
+              <div key={item.slug} className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                <span className="break-all font-mono text-ink">{item.slug}</span>
                 <Badge tone={item.status === 'created' ? 'accent' : 'neutral'}>{item.status}</Badge>
                 {item.changes !== undefined && item.changes.length > 0 && (
                   <span className="text-ink-3">{item.changes.join(', ')}</span>
@@ -313,7 +313,7 @@ export function SettingsPage() {
               </div>
             ))}
             {importReport.conflicts.length > 0 && (
-              <span className="text-xs text-warning">{importReport.conflicts.join(', ')}</span>
+              <span className="break-words text-xs text-warning">{importReport.conflicts.join(', ')}</span>
             )}
           </div>
         )}
@@ -365,10 +365,10 @@ export function SettingsPage() {
             </span>
             {harnessResult.gateways.map((gateway) => (
               <div key={gateway.slug} className="flex flex-col gap-0.5">
-                <code className="font-mono text-xs text-ink-2">
+                <code className="break-all font-mono text-xs text-ink-2">
                   {gateway.name} · {gateway.via}
                 </code>
-                <span className="text-xs text-ink-3">{gateway.message}</span>
+                <span className="break-words text-xs text-ink-3">{gateway.message}</span>
               </div>
             ))}
           </div>
@@ -377,8 +377,8 @@ export function SettingsPage() {
           <div className="flex flex-col divide-y divide-ink-3/10 bg-surface">
             {harnessResult.entries.map((entry) => (
               <div key={entry.slug} className="flex flex-col gap-1 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">{entry.name}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-medium text-ink">{entry.name}</span>
                   <Badge tone={entry.kind === 'remote' ? 'accent' : 'neutral'}>{entry.kind}</Badge>
                   {entry.status && (
                     <Badge tone={entry.status === 'created' ? 'accent' : 'warning'}>
@@ -395,9 +395,11 @@ export function SettingsPage() {
                     {entry.credential.fields.map((field) => field.name).join(', ')})
                   </span>
                 )}
-                {entry.message && <span className="text-xs text-warning">{entry.message}</span>}
+                {entry.message && (
+                  <span className="break-words text-xs text-warning">{entry.message}</span>
+                )}
                 {entry.warnings.map((warning) => (
-                  <span key={warning} className="text-xs text-warning">
+                  <span key={warning} className="break-words text-xs text-warning">
                     {warning}
                   </span>
                 ))}
@@ -414,8 +416,8 @@ export function SettingsPage() {
             <div key={key.id} className="flex items-center gap-3 px-1 py-2">
               <KeySquare className="size-4 shrink-0 text-ink-3" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-ink">{key.name}</span>
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm text-ink">{key.name}</span>
                   <Badge tone={key.scope === 'agent' ? 'accent' : 'neutral'}>
                     {key.scope === 'agent' ? t('settings.scopeAgent') : t('settings.scopeAdmin')}
                   </Badge>

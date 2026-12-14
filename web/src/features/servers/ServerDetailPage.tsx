@@ -78,13 +78,13 @@ export function ServerDetailPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to="/servers" className="text-sm text-ink-3 hover:text-ink">
               {t('nav.servers')}
             </Link>
             <span className="text-ink-3">/</span>
-            <h1 className="text-xl font-semibold tracking-[-0.02em]">{server.name}</h1>
+            <h1 className="break-words text-xl font-semibold tracking-[-0.02em]">{server.name}</h1>
             {server.kind === 'node' && server.nodeId !== null ? (
               <Badge tone="neutral">
                 {t('servers.placement.nodeBadge', { node: server.nodeId })}
@@ -99,7 +99,7 @@ export function ServerDetailPage() {
             <span className="font-mono text-xs">{server.slug}</span>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button
             loading={actionBusy}
             onClick={() => serverAction.mutate({ id, action: 'refresh' })}
@@ -141,19 +141,19 @@ export function ServerDetailPage() {
                     </div>
                   </div>
                   {server.runtime?.lastError && (
-                    <div className="text-xs text-danger">{server.runtime.lastError}</div>
+                    <div className="break-words text-xs text-danger">{server.runtime.lastError}</div>
                   )}
                 </div>
                 <div className="flex flex-col gap-3 bg-surface p-4">
                   <div>
                     <div className="text-xs text-ink-3">{t('server.protocol')}</div>
-                    <div className="font-mono text-sm text-ink">
+                    <div className="break-words font-mono text-sm text-ink">
                       {capability?.protocolVersion ?? '—'}
                     </div>
                   </div>
                   <div>
                     <div className="text-xs text-ink-3">{t('server.serverInfo')}</div>
-                    <div className="font-mono text-sm text-ink">
+                    <div className="break-words font-mono text-sm text-ink">
                       {capability?.serverInfo?.name
                         ? `${capability.serverInfo.name} ${capability.serverInfo.version ?? ''}`
                         : '—'}
@@ -213,7 +213,7 @@ export function ServerDetailPage() {
                               className="flex items-start gap-3 bg-surface px-3 py-2"
                             >
                               <div className="flex min-w-0 flex-1 flex-col">
-                                <div className="font-mono text-[13px] text-ink">{tool.name}</div>
+                                <div className="break-all font-mono text-[13px] text-ink">{tool.name}</div>
                                 {tool.description && (
                                   <div className="mt-0.5 line-clamp-2 text-xs text-ink-3">
                                     {tool.description}
@@ -258,7 +258,7 @@ export function ServerDetailPage() {
                     </Section>
                     <Section title={`${t('server.prompts')} (${capability.prompts.length})`}>
                       {capability.prompts.map((prompt) => (
-                        <div key={prompt.name} className="px-1 py-1 font-mono text-[13px] text-ink">
+                        <div key={prompt.name} className="break-all px-1 py-1 font-mono text-[13px] text-ink">
                           {prompt.name}
                         </div>
                       ))}
@@ -276,7 +276,7 @@ export function ServerDetailPage() {
                     <span className="shrink-0 text-ink-3">
                       {new Date(entry.timestamp).toLocaleString()}
                     </span>
-                    <span className="text-ink-2">{entry.message}</span>
+                    <span className="min-w-0 break-words text-ink-2">{entry.message}</span>
                   </div>
                 ))}
                 {logs?.length === 0 && <div className="text-sm text-ink-3">—</div>}

@@ -70,7 +70,7 @@ export function EventsPanel() {
               <Badge tone={levelTone[event.level]}>{event.level}</Badge>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm text-ink">{event.message}</div>
-                <div className="font-mono text-xs text-ink-3">{event.type}</div>
+                <div className="truncate font-mono text-xs text-ink-3">{event.type}</div>
               </div>
               <span className="shrink-0 text-xs tabular-nums text-ink-3">
                 {new Date(event.createdAt).toLocaleString()}

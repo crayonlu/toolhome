@@ -25,8 +25,8 @@ export function Dialog({
           className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,var(--width))] -translate-x-1/2 -translate-y-1/2 bg-surface p-5 shadow-2xl shadow-black/50 transition-[opacity,transform] duration-150 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[exit]:scale-95 data-[exit]:opacity-0"
           style={{ '--width': `${width}px` } as CSSProperties}
         >
-          <div className="mb-4 flex items-center justify-between">
-            <BaseDialog.Title className="text-base font-semibold tracking-[-0.01em]">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <BaseDialog.Title className="min-w-0 truncate text-base font-semibold tracking-[-0.01em]">
               {title}
             </BaseDialog.Title>
             <BaseDialog.Close

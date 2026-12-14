@@ -41,8 +41,8 @@ export function Sheet({
           style={sizeStyle}
         >
           {bottom && <div className="mx-auto mt-2 h-1 w-10 shrink-0 bg-ink-3/50" />}
-          <div className="flex h-12 shrink-0 items-center justify-between px-4">
-            <Dialog.Title className="text-[15px] font-semibold tracking-[-0.01em]">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-4">
+            <Dialog.Title className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em]">
               {title}
             </Dialog.Title>
             <Dialog.Close
