@@ -14,7 +14,10 @@ and make sure the model knows ToolHome exists and how to use it.
   in every session.
 
 Data comes from the `toolhome` CLI you already use (`server list` for the host
-plane, `node status` for this machine). Results are cached for 20 seconds.
+plane, `node status` for this machine). Results are cached for 20 seconds. The
+script strips `TOOLHOME_URL` / `TOOLHOME_CONTROL_KEY` from the CLI's environment
+so a long-lived window started before a URL change falls back to the saved login
+instead of showing the stale domain as offline.
 
 Node-server health is **measured locally**: `toolhome mcp stdio` probes the
 servers placed on this machine in the background at startup, and

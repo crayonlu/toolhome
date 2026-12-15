@@ -23,10 +23,17 @@ const cacheDir = join(homedir(), '.cache', 'toolhome-status');
 const cacheFile = join(cacheDir, 'status.json');
 
 function toolhome(args) {
+  // The CLI prefers TOOLHOME_URL over the saved login. A long-lived window
+  // started before a URL change still carries the old value, so let the saved
+  // login (config.json) decide instead of inheriting the stale env.
+  const env = { ...process.env };
+  delete env.TOOLHOME_URL;
+  delete env.TOOLHOME_CONTROL_KEY;
   return execFileSync('toolhome', args, {
     encoding: 'utf8',
     timeout: 6_000,
     stdio: ['ignore', 'pipe', 'ignore'],
+    env,
   });
 }
 
