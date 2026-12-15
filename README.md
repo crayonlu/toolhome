@@ -113,8 +113,8 @@ Vite proxies `/api` requests to `http://127.0.0.1:3344`.
 ```bash
 export TOOLHOME_MASTER_KEY="$(openssl rand -base64 48)"
 export TOOLHOME_BOOTSTRAP_CONTROL_KEY="tch_ctl_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
-export TOOLHOME_PUBLIC_URL="https://tool.cyncyn.xyz"
-export TOOLHOME_ALLOWED_HOSTS="tool.cyncyn.xyz"
+export TOOLHOME_PUBLIC_URL="https://tool.cyni.top"
+export TOOLHOME_ALLOWED_HOSTS="tool.cyni.top"
 docker compose up -d --build
 ```
 
@@ -154,7 +154,7 @@ First create an MCP Access API Key from the console or CLI. The generic aggregat
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp",
+  "url": "https://tool.cyni.top/mcp",
   "headers": {
     "Authorization": "Bearer tch_mcp_..."
   }
@@ -165,7 +165,7 @@ For a single GitHub server only:
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp/github",
+  "url": "https://tool.cyni.top/mcp/github",
   "headers": {
     "Authorization": "Bearer tch_mcp_..."
   }
@@ -261,7 +261,7 @@ Put secrets in Credentials, not in Remote URL query strings or stdio arguments â
 After building, run `toolhome`; from source, use `npm run cli --`.
 
 ```bash
-export TOOLHOME_URL="https://tool.cyncyn.xyz"
+export TOOLHOME_URL="https://tool.cyni.top"
 export TOOLHOME_CONTROL_KEY="tch_ctl_<your-control-key>"
 # Optional: override the default ~/.config/toolhome/config.json path
 export TOOLHOME_CONFIG="$HOME/.config/toolhome/config.json"
@@ -356,7 +356,7 @@ It reads JSON (`mcpServers`, and VS Code's `servers`) and TOML (`[mcp_servers.*]
 | -------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
 | `TOOLHOME_HOST`                  | Listen address                                                                | `127.0.0.1`             |
 | `TOOLHOME_PORT`                  | Listen port                                                                   | `3344`                  |
-| `TOOLHOME_PUBLIC_URL`            | Externally reachable canonical origin (production: `https://tool.cyncyn.xyz`) | `http://127.0.0.1:3344` |
+| `TOOLHOME_PUBLIC_URL`            | Externally reachable canonical origin (production: `https://tool.cyni.top`) | `http://127.0.0.1:3344` |
 | `TOOLHOME_DATA_DIR`              | SQLite and runtime data directory                                             | `./data`                |
 | `TOOLHOME_MASTER_KEY`            | Root key for secret encryption/signing/digests                                | required                |
 | `TOOLHOME_BOOTSTRAP_CONTROL_KEY` | Control Key written on first database boot                                    | required on first boot  |

@@ -3,7 +3,7 @@
 ## auth
 
 ```bash
-export TOOLHOME_URL="https://tool.cyncyn.xyz"
+export TOOLHOME_URL="https://tool.cyni.top"
 export TOOLHOME_CONTROL_KEY="tch_ctl_<your-control-key>"
 toolhome auth login --url "$TOOLHOME_URL" --control-key "$TOOLHOME_CONTROL_KEY"
 toolhome auth logout

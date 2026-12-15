@@ -107,8 +107,8 @@ Vite 会把 `/api` 请求代理到 `http://127.0.0.1:3344`。
 ```bash
 export TOOLHOME_MASTER_KEY="$(openssl rand -base64 48)"
 export TOOLHOME_BOOTSTRAP_CONTROL_KEY="tch_ctl_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
-export TOOLHOME_PUBLIC_URL="https://tool.cyncyn.xyz"
-export TOOLHOME_ALLOWED_HOSTS="tool.cyncyn.xyz"
+export TOOLHOME_PUBLIC_URL="https://tool.cyni.top"
+export TOOLHOME_ALLOWED_HOSTS="tool.cyni.top"
 docker compose up -d --build
 ```
 
@@ -148,7 +148,7 @@ npm run cli -- market uninstall gh-cli
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp",
+  "url": "https://tool.cyni.top/mcp",
   "headers": {
     "Authorization": "Bearer tch_mcp_..."
   }
@@ -159,7 +159,7 @@ npm run cli -- market uninstall gh-cli
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp/github",
+  "url": "https://tool.cyni.top/mcp/github",
   "headers": {
     "Authorization": "Bearer tch_mcp_..."
   }
@@ -253,7 +253,7 @@ Secret 应放入 Credential，而不是 Remote URL query 或 stdio arguments；�
 构建后可以运行 `toolhome`；源码开发时使用 `npm run cli --`。
 
 ```bash
-export TOOLHOME_URL="https://tool.cyncyn.xyz"
+export TOOLHOME_URL="https://tool.cyni.top"
 export TOOLHOME_CONTROL_KEY="tch_ctl_<your-control-key>"
 # 可选：覆盖默认的 ~/.config/toolhome/config.json 路径
 export TOOLHOME_CONFIG="$HOME/.config/toolhome/config.json"

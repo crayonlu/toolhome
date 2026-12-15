@@ -39,7 +39,7 @@ docker run -d \
   -v toolhome-data:/data \
   -e TOOLHOME_MASTER_KEY="$(openssl rand -base64 48)" \
   -e TOOLHOME_BOOTSTRAP_CONTROL_KEY="tch_ctl_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')" \
-  -e TOOLHOME_PUBLIC_URL="https://tool.cyncyn.xyz" \
+  -e TOOLHOME_PUBLIC_URL="https://tool.cyni.top" \
   ghcr.io/crayonlu/toolhome:latest
 ```
 
@@ -49,7 +49,7 @@ Or with Docker Compose (see `references/deployment.md`). After startup, open the
 
 ```bash
 npm install -g toolhome
-toolhome auth login --url https://tool.cyncyn.xyz --control-key "$TOOLHOME_CONTROL_KEY"
+toolhome auth login --url https://tool.cyni.top --control-key "$TOOLHOME_CONTROL_KEY"
 ```
 
 The CLI manages MCP servers and hosted CLIs as equal planes, plus shared credentials, OAuth, Market, and diagnostics. It requires Node.js 24 or later. The npm package also includes this skill under `skills/toolhome`.
@@ -175,7 +175,7 @@ Point an agent's management MCP at:
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/manage/mcp",
+  "url": "https://tool.cyni.top/manage/mcp",
   "headers": { "Authorization": "Bearer tch_ctl_agent..." }
 }
 ```
@@ -195,7 +195,7 @@ Configure the harness (aggregate endpoint):
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp",
+  "url": "https://tool.cyni.top/mcp",
   "headers": { "Authorization": "Bearer tch_mcp_xxx" }
 }
 ```
@@ -204,7 +204,7 @@ Or per-server (independent endpoint, original tool names):
 
 ```json
 {
-  "url": "https://tool.cyncyn.xyz/mcp/firecrawl",
+  "url": "https://tool.cyni.top/mcp/firecrawl",
   "headers": { "Authorization": "Bearer tch_mcp_xxx" }
 }
 ```
