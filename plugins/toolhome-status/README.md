@@ -101,3 +101,19 @@ then `exec` `markitdown_convert-5fto-5fmarkdown` with a `file:///absolute/path`
 URI. `toolhome mcp stdio` mirrors the control plane at startup and discovers any
 node server the host cannot launch itself, so a newly placed local server shows
 up without extra steps. See `rules/toolhome-tools.md`.
+
+
+## Using with pi-go
+
+pi-go discovers plugins under `~/.pi-go/plugins/<name>/` using the same
+layout as this directory: `plugin.json` plus optional `rules/*.md`, `skills/`,
+and `hooks/hooks.json`. Copy this directory to enable the guidance + health
+hook:
+
+```bash
+cp -R plugins/toolhome-status ~/.pi-go/plugins/
+```
+
+pi-go loads `rules/toolhome-tools.md` into the system prompt and runs the
+`SessionStart` hook (the `$GROK_PLUGIN_ROOT` placeholder resolves to the
+installed plugin directory). The Grok status-line config is not used by pi-go.

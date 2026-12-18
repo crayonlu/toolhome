@@ -201,6 +201,20 @@ refresh_interval = 120
 
 脚本通过 `toolhome` CLI 读取控制面（`server list` 看宿主侧，`node status` 看本机节点），结果缓存 20 秒，需要 Node.js 和已保存的 CLI 登录。修改配置后重启 Grok；状态栏只在启动时读取。
 
+### pi-go：`toolhome-status` 插件
+
+pi-go 自动发现 `~/.pi-go/plugins/<name>/` 下的同一套插件目录结构:
+`plugin.json` 以及可选的 `rules/*.md`、`skills/`、`hooks/hooks.json`。无需改配置。
+
+```bash
+cp -R plugins/toolhome-status ~/.pi-go/plugins/
+# 或: ./scripts/install-pi-go-plugin.sh
+```
+
+pi-go 会把 `rules/toolhome-tools.md` 注入每个 system prompt,并接入插件的
+`SessionStart` hook(`$GROK_PLUGIN_ROOT` 会解析成插件目录)。`ui.status_line`
+命令在 pi-go 没有对应能力,会被忽略。安装后重启 pi-go。
+
 ## 工具暴露模式
 
 聚合入口 `POST /mcp` 支持两种工具暴露模式。`full` 为默认，直接列出每个启用 Server 的工具；`compact` 需显式启用，只暴露两个工具：

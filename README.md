@@ -207,6 +207,22 @@ refresh_interval = 120
 
 The script reads the control API through the `toolhome` CLI (`server list` for the host plane, `node status` for this machine), caches results for 20 seconds, and needs Node.js plus a saved CLI login. Restart Grok after editing the config; the status line is read at startup.
 
+### pi-go: `toolhome-status` plugin
+
+pi-go reads the same plugin layout automatically from `~/.pi-go/plugins/<name>/`:
+`plugin.json` plus optional `rules/*.md`, `skills/`, and `hooks/hooks.json`.
+No config edit is required.
+
+```bash
+cp -R plugins/toolhome-status ~/.pi-go/plugins/
+# or: ./scripts/install-pi-go-plugin.sh
+```
+
+pi-go loads `rules/toolhome-tools.md` into every system prompt and wires the
+plugin's `SessionStart` hook (`$GROK_PLUGIN_ROOT` is resolved to the plugin
+directory). The `ui.status_line` command has no pi-go equivalent and is
+ignored. Restart pi-go after install.
+
 ## Tool Exposure Modes
 
 The aggregate `POST /mcp` endpoint supports two exposure modes. `full` is the default and lists every enabled server's tools directly. `compact` is opt-in and exposes exactly two tools:
