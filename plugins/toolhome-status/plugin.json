@@ -1,8 +1,19 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "toolhome-status",
-  "version": "0.2.0",
-  "description": "Show ToolHome upstream MCP health in Grok's status line, and inject always-on guidance so the model discovers and uses ToolHome capabilities",
+  "version": "0.3.0",
+  "description": "Show ToolHome upstream MCP, local MCP, and hosted CLI health in Grok's status line, and inject always-on guidance so the model discovers and uses ToolHome capabilities",
   "author": {
     "name": "crayonlu"
-  }
+  },
+  "homepage": "https://github.com/crayonlu/toolhome",
+  "repository": "https://github.com/crayonlu/toolhome",
+  "license": "MIT",
+  "keywords": [
+    "toolhome",
+    "mcp",
+    "status-line",
+    "hosted-cli",
+    "gateway"
+  ]
 }

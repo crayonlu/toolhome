@@ -1,30 +1,43 @@
 # ToolHome — how to discover and use its capabilities
 
-ToolHome is this environment's MCP gateway: it aggregates upstream MCP servers and hosted CLIs behind a single endpoint. Check it before assuming a capability is missing or building your own integration.
+ToolHome is this environment's MCP gateway and hosted-CLI plane. Check it before assuming a capability is missing or building your own integration.
 
 ## Entry points
 
-- `toolhome` — the remote aggregate (compact: only `search` and `exec`). Servers that run on the ToolHome host: github, notion, cloudflare, firecrawl, exa, tavily, apifox, openrouter, context7, deepwiki, resend, tailscale, mosaic, outlook, penpot, shadcn, vercel, …
-- `toolhome-local` — servers placed on **this machine** (compact: only `search` and `exec`): chrome-devtools (a real local browser), drawio, ghidra, apple-mail, azure CLI, magpie-image, rea-air, and **markitdown** (local document conversion).
+- `toolhome` — upstream MCP aggregate (compact mode: only `search` and `exec`). Use it for remote and home servers.
+- `toolhome-local` — node MCP on this machine (compact mode: only `search` and `exec`). Use it whenever the task must see local files, a browser, a GUI app, or local hardware.
+- `toolhome cli` — hosted CLI plane (not MCP). Discover slugs with `toolhome cli list`, then run `toolhome cli exec <slug> -- <argv>`.
 
-## Discovery workflow (both endpoints are compact)
+## Compact vs full/flat mode
 
-Call `search` first, then `exec`:
+- **Compact mode** is the default on both MCP entry points. It exposes exactly two tools: `search` and `exec`. Prefer it: the tool surface stays tiny and stable.
+- **Full/flat mode** exposes every upstream tool as its own MCP tool with a generated name (`{slug}_{encodedToolName}`). Use it only when the caller explicitly needs that surface.
+
+## Discovery workflow (compact)
 
 1. `search` `{"action":"servers"}` — list servers and their tool counts.
 2. `search` `{"action":"find","query":"<task>","server":"<slug?>"}` — ranked tools for a task; pass `server` to narrow.
 3. `search` `{"action":"describe","tool":"<identifier>"}` — the tool's full inputSchema.
-4. `exec` `{"tool":"<identifier>","arguments":{ …per inputSchema }}` — run it.
+4. `exec` `{"tool":"<identifier>","arguments":{ … }}` — run it.
 
-Identifiers look like `github_search-5fcode` or `markitdown_convert-5fto-5fmarkdown`. They are values for `exec.tool`, **not** callable tool names — never call one directly.
+Identifiers look like `github_search-5fcode` or `markitdown_convert-5fto-5fmarkdown`. They are opaque values returned by `search`; never construct them by hand, and never call them as if they were standalone tool names.
+
+## Hosted CLI (not MCP)
+
+Hosted CLIs do not appear in `search`/`exec`. Run them through the CLI plane:
+
+- `toolhome cli list` — slugs, platforms, allowlists.
+- `toolhome cli status <slug>` — whether it is installed and logged in.
+- `toolhome cli exec <slug> -- <argv>` — run it. Put `--` before the remote argv so the wrapper does not parse it as a ToolHome option.
+- Example: `toolhome cli exec firecrawl-cli -- scrape --url https://example.com`.
 
 ## When to reach for ToolHome
 
 - Web search, scraping, crawling → firecrawl, exa, tavily.
-- GitHub issues/PRs/code search → github.
-- Documents: convert PDF/DOCX/XLSX/PPTX/HTML/audio to markdown → markitdown.
-- Anything that needs **this machine** (drive a real browser, a local GUI app, or read a local file) → toolhome-local.
-- Platform CLIs (gh, az, vercel, wrangler, tailscale, lark) run as ToolHome hosted CLIs.
+- GitHub issues / PRs / code search → github, gh-cli.
+- Documents: convert PDF / DOCX / XLSX / PPTX / HTML / audio to markdown → markitdown (local files only).
+- Anything that needs this machine → toolhome-local.
+- Cloudflare / Lark / Vercel CLIs → `toolhome cli exec`.
 
 ## Local files (markitdown)
 

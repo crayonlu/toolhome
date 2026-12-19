@@ -3,7 +3,7 @@
 Two jobs: show whether the MCP servers behind ToolHome are actually connected,
 and make sure the model knows ToolHome exists and how to use it.
 
-- **Status line**: `ToolHome │ upstream 17/18 │ local 6/7 │ cloudflare:unreachable`
+- **Status line**: `ToolHome │ upstream 17/18 │ local 6/7 │ cli 4/4 │ cloudflare:unreachable`
 - **Session start**: a `SessionStart` hook adds a `systemMessage` only when
   something is not `ready`, so a healthy start stays quiet.
 - **Always-on guidance**: the plugin ships `rules/toolhome-tools.md`, an
@@ -14,10 +14,17 @@ and make sure the model knows ToolHome exists and how to use it.
   in every session.
 
 Data comes from the `toolhome` CLI you already use (`server list` for the host
-plane, `node status` for this machine). Results are cached for 20 seconds. The
-script strips `TOOLHOME_URL` / `TOOLHOME_CONTROL_KEY` from the CLI's environment
-so a long-lived window started before a URL change falls back to the saved login
-instead of showing the stale domain as offline.
+plane, `node status` for this machine, `status` for the hosted-CLI counts). Results
+are cached for 20 seconds. The script strips `TOOLHOME_URL` /
+`TOOLHOME_CONTROL_KEY` from the CLI's environment so a long-lived window started
+before a URL change falls back to the saved login instead of showing the stale
+domain as offline.
+
+The `cli` segment is the hosted-CLI plane: `toolhome status` reports how many
+hosted CLIs are enabled, so the row reads `cli enabled/total`. Use
+`toolhome cli status <slug>` when you need the installed/logged-in state of one
+specific CLI; the status-line script deliberately avoids probing every CLI on
+every refresh because that path can take several seconds.
 
 Node-server health is **measured locally**: `toolhome mcp stdio` probes the
 servers placed on this machine in the background at startup, and
